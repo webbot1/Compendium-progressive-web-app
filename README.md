@@ -117,9 +117,6 @@
 
 </details>
 
-  
-При разработке использовались технологии искусственного интеллекта
-
 <details>
 <summary>SQL: OLAP-запрос по дефицитам упаковки (ноябрь 2026)</summary>
 
@@ -388,8 +385,6 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
-
-Artificial intelligence technologies were used during development.
 
 More on OLAP: An example of implementing a cube in SQL
 
