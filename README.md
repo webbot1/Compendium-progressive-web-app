@@ -4,6 +4,27 @@
 
 [Русский](#русский) | [English](#english)
 
+## Содержание
+
+- **[Русский](#русский)**
+  - [🌐 Концепция и Доступность](#-концепция-и-доступность)
+  - [🛠 Основные возможности](#-основные-возможности)
+    - [1. Текстовые заметки & База знаний (Wiki)](#1-текстовые-заметки--база-знаний-wiki)
+    - [2. Табличные заметки & Урезанный Excel](#2-табличные-заметки--урезанный-excel)
+    - [3. SQL-аналитика (SQLite движок)](#3-sql-аналитика-sqlite-движок)
+    - [4. Проекты, Логи и ТРИЗ](#4-проекты-логи-и-триз)
+    - [5. Чертежный модуль (Аналог AutoCAD R13)](#5-чертежный-модуль-аналог-autocad-r13)
+  - [🗄 Сборка Классик и синхронизация по сети](#-сборка-классик-и-синхронизация-по-сети)
+- **[English](#english)**
+  - [🌐 Concept & Accessibility](#-concept--accessibility)
+  - [🛠 Key Features](#-key-features)
+    - [1. Text Notes & Knowledge Base (Wiki)](#1-text-notes--knowledge-base-wiki)
+    - [2. Table Notes & Lightweight Excel](#2-table-notes--lightweight-excel)
+    - [3. SQL Analytics (SQLite Engine)](#3-sql-analytics-sqlite-engine)
+    - [4. Projects, Logs, and TRIZ](#4-projects-logs-and-triz)
+    - [5. Drawing Module (Early AutoCAD R13 Paradigm)](#5-drawing-module-early-autocad-r13-paradigm)
+  - [🗄 Classic Build & Network Sync](#-classic-build--network-sync)
+
 ---
 
 ## Русский
@@ -11,30 +32,53 @@
 **Сингулярность** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему.
 
 ### 🌐 Концепция и Доступность
+
+<details>
+<summary>Показать</summary>
+
 * **Полная кроссплатформенность:** Работает онлайн, как веб-офлайн (PWA приложение), а также в виде отдельных сборок с диска устройства (APK для Android и EXE для Windows). Внутри APK и EXE используются свои изолированные WEB-окружения (WebView).
 * **Локальное хранение:** Все данные хранятся в `localStorage` вашего браузера или WebView. Полная приватность — никаких внешних серверов.
 * **Автономность:** При первом запуске библиотека SQL кэшируется для работы офлайн. Дашборды и Лог работают офлайн «из коробки».
 * **Перенос данных:** Файл базы данных легко переносится между устройствами любым удобным способом (например, через облако).
 
+</details>
+
+
 ---
 
-### 🛠️ Основные возможности
+### 🛠 Основные возможности
 
 #### 1. Текстовые заметки & База знаний (Wiki)
+
+<details>
+<summary>Показать</summary>
+
 * **Семантические связи:** Связывайте заметки по смыслу через Wiki-ссылки: `[[ссылка на другую заметку]]`.
 * **Блочная структура:** Текст делится на блоки (абзацы). Нажмите на 6 точек слева от блока (или зажмите пальцем на телефоне), дождитесь подсветки и перетащите блок в нужное место.
 * **Быстрое меню (`/` или `+`):** Нажмите `/` на ПК или кнопку `+` на телефоне в начале строки для вызова меню вставки блоков (таблицы, разделители, стили). Доступен быстрый поиск по меню.
 * **Управление:** Кнопка **«+ Новая заметка»** на сайдбаре создает документ. Кнопка **«Удалить»** (с подтверждением) очищает заметки.
 * **Экспорт:** Поддерживается выгрузка в форматы **Word** и **TXT**.
 
+</details>
+
 #### 2. Табличные заметки & Урезанный Excel
+
+<details>
+<summary>Показать</summary>
+
 * **Управление строками и столбцами:** Копируйте/вставляйте строки кликом по номеру слева. Столбцы управляются через меню фильтров (кнопка «Стрелочка» в заголовке).
 * **Перенос данных (ПК):** Сделайте ввод в ячейке неактивным, зажмите ЛКМ на пустом месте ячейки и перетащите её содержимое в другую.
 * **Формулы:** Поддерживаются формулы в стиле Excel. Заголовки столбцов соответствуют буквам (A, B, C...). Формулы пишутся поячеечно (без растягивания диапазонов), что подходит для быстрых расчетов.
 * **Импорт/Экспорт Excel:** Поддерживается загрузка файлов `.xlsx` (первая строка обязательно должна быть заголовками) с сохранением и переносом формул.
 * *Примечание:* Для обновления результатов формул и выравнивания ширины колонок после импорта нажмите на название заметки в сайдбаре.
 
+</details>
+
 #### 3. SQL-аналитика (SQLite движок)
+
+<details>
+<summary>Показать</summary>
+
 * **Полноценный SQL:** К табличным заметкам можно применять SQL и сложные CTE-запросы.
 * **Регистронезависимость для кириллицы:** Реализована кастомная функция `fold()` для обхода ограничений SQLite.
   * *Пример запроса:*
@@ -47,17 +91,32 @@
 * **Сохранение:** Запросы сохраняются вместе с базой данных. Результат можно экспортировать в новую табличную заметку или встроить таблицей в текстовую заметку.
 * **OLAP-аналитика:** Кнопка **«Куб»** на сайдбаре открывает меню для построения OLAP-матриц на основе выбранных таблиц.
 
+</details>
+
 #### 4. Проекты, Логи и ТРИЗ
+
+<details>
+<summary>Показать</summary>
+
 * **Канбан-доска:** Простая доска для контроля процессов, задач и фиксации важной информации.
 * **Лог (Журнал действий):** Фиксирует все действия по времени (включая импорт). На оси времени строится **Диаграмма Ганта** от предыдущего события до текущего времени (красная черта). Лог можно выгружать.
 * **Модуль ТРИЗ:** Инструмент для фиксации мыслительного процесса по АРИЗ и сохранения изобретательских идей. Требует понимания методологии ТРИЗ. Данные выводятся в Word, TXT или Excel (в файл общей базы при экспорте этот раздел не сохраняется).
 
+</details>
+
 #### 5. Чертежный модуль (Аналог AutoCAD R13)
+
+<details>
+<summary>Показать</summary>
+
 * **Форматы:** Чертежи сохраняются/загружаются как координаты объектов в **JSON** или **DXF**. Экспорт доступен в **SVG** и **PNG** (с отступами в 2 единицы от рамки или крайних элементов).
 * **Управление на ПК:** ПКМ — перемещение по холсту, ЛКМ — выделение объектов.
 * **Управление на смартфоне:** Инструмент **«РАМКА»** переключает режим выделения или перемещения пальцем (допуск погрешности пальца 2.5 пункта).
 * **Интерпретатор Автолиспа:** Позволяет описывать чертеж кодом (лисп-программой). Пример доступен по кнопке «Пример» в интерпретаторе. При замене команд (например, `PLINE` на `LINE`) результат чертежа изменится.
 * **Свойства и Стили:** Функция **СВОЙ** изменяет свойства выделенной группы объектов. Функция **СТИЛЬ** задает стиль линии (для новых линий или для выделенной).
+
+</details>
+
   
 При разработке использовались технологии искусственного интеллекта
 
@@ -225,9 +284,16 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
+### 🗄 Сборка Классик и синхронизация по сети
+
+<details>
+<summary>Показать</summary>
+
 В папке проекта также есть сборка Сингулярность Классик (SingularityClassic.html) - это версия для старого оборудования, работы в старых браузерах. Проверена в Palemoon, а также в Safari на iPad 4. Целевая поддержка от версии windows 98 (IE 6). Программа полностью оффлайн, даже если раз открыта с хостинга, потом работает с выключенным интернетом, какое-то время. Поддерживаются методы хранения localstorage (современные браузеры) и userdata (старые браузеры). Сохранение и загрузка работают как по современным json-алгоритмам, так и по-старому, посимвольно (это дольше, но работает в старых браузерах).
 
-Файлы Singularity.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > nide server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой".
+Файлы Singularity.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой".
+
+</details>
 
 ---
 ---
@@ -237,30 +303,53 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 **Singularity** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, and a CAD system.
 
 ### 🌐 Concept & Accessibility
+
+<details>
+<summary>Show</summary>
+
 * **True Cross-Platform:** Works online, web-offline (as a Progressive Web App - PWA), and natively from device storage (APK for Android, EXE for Windows). APK and EXE versions run in isolated web environments (WebView).
 * **Local Storage:** All data is kept inside your browser's or WebView's `localStorage`. Complete privacy — no external servers.
 * **Offline-First:** On the first launch, the SQL library is cached for offline use. Dashboards and Logs work offline out of the box.
 * **Data Portability:** The database file can be transferred between devices using any preferred method (e.g., via cloud storage).
 
+</details>
+
+
 ---
 
-### 🛠️ Key Features
+### 🛠 Key Features
 
 #### 1. Text Notes & Knowledge Base (Wiki)
+
+<details>
+<summary>Show</summary>
+
 * **Semantic Connections:** Connect notes using Wiki-links: `[[link to another note]]`.
 * **Block-Based Structure:** Text is split into movable blocks. Click and hold the 6 dots on the left (or long-press on mobile) until highlighted, then drag and drop the block to rearrange.
 * **Quick Insert Menu (`/` or `+`):** Type `/` on PC or press `+` on mobile at the start of a block to open the insertion menu (tables, dividers, styles). Features built-in search.
 * **Management:** The **"+ New Note"** button on the sidebar creates documents. The red **"Delete"** button (with confirmation) deletes notes.
 * **Export:** Supports exporting to **Word** and **TXT** files.
 
+</details>
+
 #### 2. Table Notes & Lightweight Excel
+
+<details>
+<summary>Show</summary>
+
 * **Row & Column Management:** Copy/paste rows by clicking row numbers on the left. Manage columns (copy, insert left/right, clear, delete) using the arrow menu in the column header.
 * **Data Transfer (PC):** Deactivate cell text input, click and hold LMB on empty space inside the cell, and drag its content to another cell.
 * **Formulas:** Excel-like formulas are supported. Column headers represent letters (A, B, C...). Formulas are applied per cell (no range stretching), which is optimal for quick, small-scale calculations.
 * **Excel Import/Export:** Import `.xlsx` files (the first row must contain headers). Formulas are fully preserved during import/export.
 * *Note:* To refresh formula results and auto-align column widths after importing, click the note's name in the sidebar.
 
+</details>
+
 #### 3. SQL Analytics (SQLite Engine)
+
+<details>
+<summary>Show</summary>
+
 * **Full-fledged SQL:** Apply SQL and complex CTE queries directly to table notes.
 * **Cyrillic Case Insensitivity:** Features a custom `fold()` function to overcome standard SQLite limitations.
   * *Query Example:*
@@ -273,17 +362,32 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 * **Persistence:** Saved queries are stored within the database. Results can be saved as a new table note or inserted as a table block into a text note.
 * **OLAP Analytics:** The **"Cube"** button in the sidebar opens the OLAP analytics menu to generate multidimensional matrices from selected tables.
 
+</details>
+
 #### 4. Projects, Logs, and TRIZ
+
+<details>
+<summary>Show</summary>
+
 * **Kanban Board:** A simple board to monitor workflows, track tasks, and pin important data.
 * **Log (Action Journal):** Timestamps all actions (including data imports). A **Gantt Chart** is automatically plotted on the timeline from the previous event to the current time (marked by a red line). Logs can be exported.
 * **TRIZ Module:** A workspace for structuring the thinking process via ARIZ algorithms and saving inventive ideas. Requires a prior understanding of TRIZ methodology. Data can be exported to Word, TXT, or Excel (not included in the main database backup).
 
+</details>
+
 #### 5. Drawing Module (Early AutoCAD R13 Paradigm)
+
+<details>
+<summary>Show</summary>
+
 * **Formats:** Drawings are saved and loaded as object coordinate sets in **JSON** or **DXF** formats. Exporting is available in **SVG** and **PNG** (with 2-unit margins from the border frame or outermost elements).
 * **PC Controls:** RMB to pan across the canvas, LMB to select objects.
 * **Mobile Controls:** The **"FRAME"** tool toggles between selection and finger panning (features a 2.5-point touch tolerance).
 * **AutoLISP-like Interpreter:** Allows defining drawings using LISP-like programming code. A preset is available via the "Example" button. Changing commands (e.g., `PLINE` to `LINE`) yields different drawing results.
 * **Properties & Styles:** The **PROPS** function modifies properties of a selected object group. The **STYLE** function sets line styles (applies to new lines or changes currently selected ones).
+
+</details>
+
 
 Artificial intelligence technologies were used during development.
 
@@ -454,8 +558,16 @@ LEFT JOIN AGG_K ak ON f.Report = ak.Report AND fold(f.Component) = fold(ak.Compo
 
 SELECT * FROM OLAP_DEFICIT;
 ```
+
 </details>
+
+### 🗄 Classic Build & Network Sync
+
+<details>
+<summary>Show</summary>
 
 SingularityClassic (SingularityClassic.html) is a version designed for older hardware and legacy browsers. It has been tested in Pale Moon, as well as in Safari on an iPad 4. It supports environments as far back as Windows 98 (running IE 6). The program is entirely offline; once opened from a host, it can continue to function for some time even without an internet connection. It utilizes both `localStorage` (for modern browsers) and `userData` (for older browsers) for data storage. Saving and loading are supported via both modern JSON-based methods and a legacy, character-by-character approach—the latter is slower, but ensures compatibility with older browsers.
 
 The files `Singularity.html` and `server.js` provide a version that supports deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages indicating that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes created on different devices will be added during synchronization, while deleted notes are marked with a "tombstone" icon.
+
+</details>
