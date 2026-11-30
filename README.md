@@ -37,7 +37,7 @@
 <summary>Показать</summary>
 
 * **Полная кроссплатформенность:** Работает онлайн, как веб-офлайн (PWA приложение), а также в виде отдельных сборок с диска устройства (APK для Android и EXE для Windows). Внутри APK и EXE используются свои изолированные WEB-окружения (WebView).
-* **Локальное хранение:** Все данные хранятся в `localStorage` вашего браузера или WebView. Полная приватность — никаких внешних серверов.
+* **Локальное хранение:** Все данные хранятся в `localStorage` вашего браузера или WebView. Полная приватность — никаких внешних серверов. Имеется поддержка сервера в локальной сети.
 * **Автономность:** При первом запуске библиотека SQL кэшируется для работы офлайн. Дашборды и Лог работают офлайн «из коробки».
 * **Перенос данных:** Файл базы данных легко переносится между устройствами любым удобным способом (например, через облако).
 
@@ -117,6 +117,7 @@
 
 </details>
 
+### Онлайн-аналитика OLAP
 <details>
 <summary>SQL: OLAP-запрос по дефицитам упаковки (ноябрь 2026)</summary>
 
@@ -305,7 +306,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 <summary>Show</summary>
 
 * **True Cross-Platform:** Works online, web-offline (as a Progressive Web App - PWA), and natively from device storage (APK for Android, EXE for Windows). APK and EXE versions run in isolated web environments (WebView).
-* **Local Storage:** All data is kept inside your browser's or WebView's `localStorage`. Complete privacy — no external servers.
+* **Local Storage:** All data is kept inside your browser's or WebView's `localStorage`. Complete privacy — no external servers. Support for a server on a local network is available.
 * **Offline-First:** On the first launch, the SQL library is cached for offline use. Dashboards and Logs work offline out of the box.
 * **Data Portability:** The database file can be transferred between devices using any preferred method (e.g., via cloud storage).
 
@@ -385,7 +386,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
-
+### OLAP - Online Analytics
 More on OLAP: An example of implementing a cube in SQL
 
 <details>
