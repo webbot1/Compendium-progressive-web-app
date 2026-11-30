@@ -68,7 +68,7 @@
 
 * **Управление строками и столбцами:** Копируйте/вставляйте строки кликом по номеру слева. Столбцы управляются через меню фильтров (кнопка «Стрелочка» в заголовке).
 * **Перенос данных (ПК):** Сделайте ввод в ячейке неактивным, зажмите ЛКМ на пустом месте ячейки и перетащите её содержимое в другую.
-* **Формулы:** Поддерживаются формулы в стиле Excel. Заголовки столбцов соответствуют буквам (A, B, C...). Формулы пишутся поячеечно (без растягивания диапазонов), что подходит для быстрых расчетов.
+* **Формулы:** Поддерживаются формулы в стиле Excel. Заголовки столбцов соответствуют буквам (A, B, C...). Формулы пишутся поячеечно (без растягивания диапазонов), что подходит для быстрых расчетов. Также в заголовках столбцов есть значки формул, по ним можно применять формулы целиком к столбцам.
 * **Импорт/Экспорт Excel:** Поддерживается загрузка файлов `.xlsx` (первая строка обязательно должна быть заголовками) с сохранением и переносом формул.
 * *Примечание:* Для обновления результатов формул и выравнивания ширины колонок после импорта нажмите на название заметки в сайдбаре.
 
@@ -339,7 +339,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 * **Row & Column Management:** Copy/paste rows by clicking row numbers on the left. Manage columns (copy, insert left/right, clear, delete) using the arrow menu in the column header.
 * **Data Transfer (PC):** Deactivate cell text input, click and hold LMB on empty space inside the cell, and drag its content to another cell.
-* **Formulas:** Excel-like formulas are supported. Column headers represent letters (A, B, C...). Formulas are applied per cell (no range stretching), which is optimal for quick, small-scale calculations.
+* **Formulas:** Excel-like formulas are supported. Column headers represent letters (A, B, C...). Formulas are applied per cell (no range stretching), which is optimal for quick, small-scale calculations. There are also formula icons in the column headers, which allow you to apply formulas to entire columns.
 * **Excel Import/Export:** Import `.xlsx` files (the first row must contain headers). Formulas are fully preserved during import/export.
 * *Note:* To refresh formula results and auto-align column widths after importing, click the note's name in the sidebar.
 
