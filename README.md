@@ -14,7 +14,7 @@
     - [3. SQL-аналитика (SQLite движок)](#3-sql-аналитика-sqlite-движок)
     - [4. Проекты, Логи и ТРИЗ](#4-проекты-логи-и-триз)
     - [5. Чертежный модуль (Аналог AutoCAD R13)](#5-чертежный-модуль-аналог-autocad-r13)
-    - [6. Онлайн-аналитика OLAP](#-онлайн-аналитика-OLAP)
+    - [6. Онлайн-аналитика OLAP](#-онлайн-аналитика-olap)
   - [🗄 Сборка Классик и синхронизация по сети](#-сборка-классик-и-синхронизация-по-сети)
 - **[English](#english)**
   - [🌐 Concept & Accessibility](#-concept--accessibility)
@@ -24,6 +24,7 @@
     - [3. SQL Analytics (SQLite Engine)](#3-sql-analytics-sqlite-engine)
     - [4. Projects, Logs, and TRIZ](#4-projects-logs-and-triz)
     - [5. Drawing Module (Early AutoCAD R13 Paradigm)](#5-drawing-module-early-autocad-r13-paradigm)
+    - [6. OLAP Online analitycs](#-olap-online-analitycs)
   - [🗄 Classic Build & Network Sync](#-classic-build--network-sync)
 
 ---
