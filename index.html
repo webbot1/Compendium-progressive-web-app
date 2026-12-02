@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Singularity build: planner27 -->
+<!-- Singularity build: planner29 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -1161,6 +1161,7 @@ function searchNotes(query) {
   try { regex = new RegExp(q, 'i'); }
   catch(e) { regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); }
   return notes.filter(function(n) {
+    if (n.service) return false;
     if (regex.test(n.title || '')) return true;
     if (regex.test((n.tags||[]).join(' '))) return true;
     if (n.isTableNote) {
@@ -1192,7 +1193,7 @@ function renderSidebar() {
   var search = document.getElementById('sidebar-search').value;
   var container = document.getElementById('sidebar-notes');
   container.innerHTML = '';
-  var filtered = notes.slice();
+  var filtered = notes.slice().filter(function (n) { return !n.service; });
   if (selectedTags.length > 0) {
     filtered = filtered.filter(function(n) {
       var noteTags = new Set(n.tags||[]);
@@ -1276,13 +1277,13 @@ function renderNotesModalList() {
   if (!box) return;
   var q = (document.getElementById('notes-modal-search').value || '').trim();
   var found;
-  try { found = q ? searchNotes(q) : notes.slice(); }
-  catch (e) { found = notes.slice(); }
+  try { found = q ? searchNotes(q) : notes.slice().filter(function (n) { return !n.service; }); }
+  catch (e) { found = notes.slice().filter(function (n) { return !n.service; }); }
   if (!found) found = [];
   box.innerHTML = '';
   found.sort(function(a, b) { return (b.updated || 0) - (a.updated || 0); });
   var cnt = document.getElementById('notes-modal-count');
-  if (cnt) cnt.textContent = found.length + ' из ' + notes.length;
+  if (cnt) cnt.textContent = found.length + ' из ' + notes.filter(function (n) { return !n.service; }).length;
   if (!found.length) {
     box.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;padding:10px;">Ничего не найдено</div>';
     return;
@@ -4579,6 +4580,8 @@ function olapScenarioMenu() {
 // ===================== OLAP Snapshots & Chart (planner26) =====================
 function getOlapSnaps() { try { var v = JSON.parse(kvLoad('olap-snapshots') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
 function setOlapSnaps(a) { kvSave('olap-snapshots', JSON.stringify(a.slice(-19))); }
+function getOlapComps() { try { var v = JSON.parse(kvLoad('olap-comparisons') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function setOlapComps(a) { kvSave('olap-comparisons', JSON.stringify(a.slice(-29))); }
 function olapSnapCapture() {
   var cv = OLAP.lastCv;
   if (!cv || !OLAP.rowKeys || !OLAP.rowKeys.length) { alert('Сначала постройте куб'); return null; }
@@ -4619,6 +4622,17 @@ function olapSnapDialog() {
         + '<span class="olap-hint" style="white-space:nowrap;">' + esc(sn.date || '') + '</span>'
         + '<button class="olap-btn" data-sn-del="' + i + '">🗑</button></div>';
     });
+    h += '<div style="margin-top:14px;"><b style="font-size:13px;">📁 Сохранённые сравнения</b></div>';
+    var comps = getOlapComps();
+    if (!comps.length) h += '<p class="olap-hint">Сохранённых сравнений пока нет — сравните A и B и нажмите «💾 Сохранить».</p>';
+    comps.forEach(function(cp, j) {
+      h += '<div style="display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--border-light);">'
+        + '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(cp.name) + '</b>'
+        + '<span class="olap-hint" style="white-space:nowrap;">' + esc(cp.date || '') + '</span>'
+        + '<button class="olap-btn" data-cp-view="' + j + '">👁</button>'
+        + '<button class="olap-btn" data-cp-xls="' + j + '">📥</button>'
+        + '<button class="olap-btn" data-cp-del="' + j + '">🗑</button></div>';
+    });
     h += '<div style="display:flex;gap:8px;margin-top:12px;"><button class="olap-btn" id="sn-cmp" style="flex:1;">⚖️ Сравнить A и B</button></div>';
     box.innerHTML = h;
     box.querySelector('#sn-close').onclick = function() { ov.remove(); };
@@ -4637,6 +4651,9 @@ function olapSnapDialog() {
       if (selA === selB) { alert('A и B — один и тот же снимок'); return; }
       olapSnapCompareDialog(arr[selA], arr[selB]);
     };
+    box.querySelectorAll('[data-cp-view]').forEach(function(b) { b.onclick = function() { var j = parseInt(this.getAttribute('data-cp-view'), 10); olapCompsView(getOlapComps()[j]); }; });
+    box.querySelectorAll('[data-cp-xls]').forEach(function(b) { b.onclick = function() { var j = parseInt(this.getAttribute('data-cp-xls'), 10); olapCompsExport(getOlapComps()[j]); }; });
+    box.querySelectorAll('[data-cp-del]').forEach(function(b) { b.onclick = function() { var j = parseInt(this.getAttribute('data-cp-del'), 10); var a2 = getOlapComps(); a2.splice(j, 1); setOlapComps(a2); render(); }; });
   }
   render();
   ov.appendChild(box); document.body.appendChild(ov);
@@ -4652,8 +4669,9 @@ function olapSnapCompareDialog(sa, sb) {
   var names = (sa.cap.labels || []).filter(function(nm) { return (sb.cap.labels || []).indexOf(nm) >= 0; });
   var idxA = names.map(function(nm) { return sa.cap.labels.indexOf(nm); });
   var idxB = names.map(function(nm) { return sb.cap.labels.indexOf(nm); });
+  var compRows = [];
   var labels = []; Object.keys(A).forEach(function(k) { if (labels.indexOf(k) < 0) labels.push(k); }); Object.keys(B).forEach(function(k) { if (labels.indexOf(k) < 0) labels.push(k); });
-  var h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><b style="flex:1;font-size:15px;">⚖️ ' + esc(sa.name) + ' → ' + esc(sb.name) + '</b><button class="olap-btn" id="sncc">✕</button></div>';
+  var h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><b style="flex:1;font-size:15px;">⚖️ ' + esc(sa.name) + ' → ' + esc(sb.name) + '</b><button class="olap-btn" id="sn-savem"' + (names.length ? '' : ' disabled') + '>💾 Сохранить</button><button class="olap-btn" id="sncc">✕</button></div>';
   h += '<p class="olap-hint">' + esc(sa.cap.cfg || '') + ' → ' + esc(sb.cap.cfg || '') + '</p>';
   names.forEach(function(nm, j) {
     h += '<table class="olap-table" style="width:100%;margin-top:8px;font-size:12px;"><thead><tr><th style="text-align:left;">' + esc(nm) + ' · строка</th><th>A</th><th>B</th><th>Δ</th><th>Δ %</th></tr></thead><tbody>';
@@ -4664,6 +4682,7 @@ function olapSnapCompareDialog(sa, sb) {
       if (cnt >= 200) return; cnt++;
       var d = (av !== null && bv !== null) ? bv - av : null;
       var dp = (av !== null && bv !== null && Number(av) !== 0) ? (bv - av) / Math.abs(Number(av)) * 100 : null;
+      compRows.push({ m: nm, row: lb, a: av, b: bv, d: d, dp: dp });
       var col = d === null ? '' : (d > 0 ? 'color:#16a34a;' : (d < 0 ? 'color:#dc2626;' : ''));
       h += '<tr><td style="text-align:left;">' + esc(lb) + '</td><td>' + (av === null ? '—' : olapFmt(av)) + '</td><td>' + (bv === null ? '—' : olapFmt(bv)) + '</td><td style="' + col + '">' + (d === null ? '—' : (d > 0 ? '+' : '') + olapFmt(d)) + '</td><td style="' + col + '">' + (dp === null ? '—' : (dp > 0 ? '+' : '') + olapFmt(dp) + '%') + '</td></tr>';
     });
@@ -4673,7 +4692,60 @@ function olapSnapCompareDialog(sa, sb) {
   if (!names.length) h += '<p class="olap-hint">У снимков нет общих числовых мер — сравнение невозможно.</p>';
   box.innerHTML = h;
   box.querySelector('#sncc').onclick = function() { ov.remove(); };
+  box.querySelector('#sn-savem').onclick = function() {
+    var nm = (prompt('Название сравнения:', sa.name + ' → ' + sb.name) || '').trim();
+    var arr = getOlapComps();
+    arr.push({ name: nm || ('Сравнение ' + new Date().toLocaleString('ru-RU')), date: new Date().toLocaleString('ru-RU'), aName: sa.name, bName: sb.name, cfgA: sa.cap.cfg || '', cfgB: sb.cap.cfg || '', labels: names.slice(0), rows: compRows.slice(0) });
+    setOlapComps(arr);
+    alert('Сравнение сохранено — открыть: 📸 Снимки → 📁 Сравнения');
+  };
   ov.appendChild(box); document.body.appendChild(ov);
+}
+function olapCompsView(c) {
+  if (!c) return;
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var box = document.createElement('div');
+  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:760px;width:100%;max-height:82vh;overflow:auto;padding:16px;';
+  function esc(x) { x = String(x); return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><b style="flex:1;font-size:15px;">⚖️ ' + esc(c.name) + '</b><button class="olap-btn" id="cpvc">✕</button></div>';
+  h += '<p class="olap-hint">' + esc(c.aName || '') + ' → ' + esc(c.bName || '') + ' · ' + esc(c.date || '') + '</p>';
+  h += '<p class="olap-hint">' + esc(c.cfgA || '') + ' → ' + esc(c.cfgB || '') + '</p>';
+  var groups = {};
+  (c.rows || []).forEach(function(r) { if (!groups[r.m]) groups[r.m] = []; groups[r.m].push(r); });
+  Object.keys(groups).forEach(function(nm) {
+    h += '<table class="olap-table" style="width:100%;margin-top:8px;font-size:12px;"><thead><tr><th style="text-align:left;">' + esc(nm) + ' · строка</th><th>A</th><th>B</th><th>Δ</th><th>Δ %</th></tr></thead><tbody>';
+    groups[nm].forEach(function(r) {
+      var col = (r.d === null || r.d === undefined) ? '' : (r.d > 0 ? 'color:#16a34a;' : (r.d < 0 ? 'color:#dc2626;' : ''));
+      h += '<tr><td style="text-align:left;">' + esc(r.row) + '</td><td>' + (r.a === null || r.a === undefined ? '—' : olapFmt(r.a)) + '</td><td>' + (r.b === null || r.b === undefined ? '—' : olapFmt(r.b)) + '</td><td style="' + col + '">' + (r.d === null || r.d === undefined ? '—' : (r.d > 0 ? '+' : '') + olapFmt(r.d)) + '</td><td style="' + col + '">' + (r.dp === null || r.dp === undefined ? '—' : (r.dp > 0 ? '+' : '') + olapFmt(r.dp) + '%') + '</td></tr>';
+    });
+    h += '</tbody></table>';
+  });
+  box.innerHTML = h;
+  box.querySelector('#cpvc').onclick = function() { ov.remove(); };
+  ov.appendChild(box); document.body.appendChild(ov);
+}
+async function olapCompsExport(c) {
+  if (!c) return;
+  try {
+    if (typeof XLSX === 'undefined') {
+      await new Promise(function(resolve, reject) {
+        var script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        script.onload = resolve; script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    var aoa = [['Сравнение снимков', c.name || ''], ['Дата', c.date || ''], ['A', c.aName || ''], ['B', c.bName || ''], ['Конфигурация A', c.cfgA || ''], ['Конфигурация B', c.cfgB || ''], [], ['Мера', 'Строка', 'A', 'B', 'Δ', 'Δ %']];
+    (c.rows || []).forEach(function(r) { aoa.push([r.m, r.row, r.a === null || r.a === undefined ? '' : r.a, r.b === null || r.b === undefined ? '' : r.b, r.d === null || r.d === undefined ? '' : r.d, r.dp === null || r.dp === undefined ? '' : r.dp]); });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    var cols = [];
+    for (var ci = 0; ci < 6; ci++) { var mx = String(aoa[7][ci]).length; for (var ri = 7; ri < aoa.length; ri++) mx = Math.max(mx, String(aoa[ri][ci] || '').length); cols.push({ wch: Math.min(45, Math.round(mx) + 2) }); }
+    ws['!cols'] = cols;
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Сравнение');
+    XLSX.writeFile(wb, 'сравнение-снимков-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  } catch (e) { alert('Ошибка экспорта: ' + e.message); }
 }
 function olapFmtC(v) {
   var x = Number(v); if (!isFinite(x)) return String(v);
@@ -5940,6 +6012,7 @@ async function exportData() {
           rq.onsuccess = function(e) {
             var cur = e.target.result;
             if (!cur) { resolve(out); return; }
+            if (cur.value && cur.value.service) { cur.continue(); return; }
             out.push(cur.value); lastKey = cur.key;
             if (out.length >= 50) resolve(out); else cur.continue();
           };
@@ -5962,6 +6035,8 @@ async function exportData() {
     await emit('\n  "savedQueries": ' + reind(JSON.stringify(getSavedQueries(), null, 2), 2));
     await emit(',\n  "dashboards": ' + reind(JSON.stringify(dashGetTemplates(), null, 2), 2));
     await emit(',\n  "olapScenarios": ' + reind(JSON.stringify(getOlapScenarios(), null, 2), 2));
+    await emit(',\n  "olapSnapshots": ' + reind(JSON.stringify(getOlapSnaps(), null, 2), 2));
+    await emit(',\n  "olapComparisons": ' + reind(JSON.stringify(getOlapComps(), null, 2), 2));
     await emit(',\n  "templates": ' + reind(JSON.stringify(templates, null, 2), 2));
     await emit(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
     await emit('\n}');
@@ -5971,7 +6046,7 @@ async function exportData() {
       logAction('экспорт', count + ' заметок');
       return;
     }
-    var list = (typeof notes !== 'undefined' && notes && notes.length) ? notes.slice().sort(function(a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); }) : [];
+    var list = (typeof notes !== 'undefined' && notes && notes.length) ? notes.slice().filter(function (n) { return !(n && n.service); }).sort(function(a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); }) : [];
     function reind2(sx, n) { return sx.replace(/\n/g, '\n' + Array(n + 1).join(' ')); }
     function buildText(withProg) {
       var c = [];
@@ -5990,6 +6065,8 @@ async function exportData() {
       c.push('\n  "savedQueries": ' + reind2(JSON.stringify(getSavedQueries(), null, 2), 2));
       c.push(',\n  "dashboards": ' + reind2(JSON.stringify(dashGetTemplates(), null, 2), 2));
       c.push(',\n  "olapScenarios": ' + reind2(JSON.stringify(getOlapScenarios(), null, 2), 2));
+      c.push(',\n  "olapSnapshots": ' + reind2(JSON.stringify(getOlapSnaps(), null, 2), 2));
+      c.push(',\n  "olapComparisons": ' + reind2(JSON.stringify(getOlapComps(), null, 2), 2));
       c.push(',\n  "templates": ' + reind2(JSON.stringify(templates, null, 2), 2));
       c.push(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
       c.push('\n}');
@@ -6162,6 +6239,7 @@ async function importData(file) {
   var mode = confirm('OK = заменить все заметки\nОтмена = добавить к существующим') ? 'replace' : 'merge';
   if (mode === 'replace') { await dbClear(); notes = []; } try { localStorage.setItem('sg_sync_del', '[]'); } catch (eIR) {}
   logAction('импорт', importedNotes.length + ' заметок (режим: ' + (mode === 'replace' ? 'замена' : 'дополнение') + ')');
+  importedNotes = importedNotes.filter(function (n) { return !(n && n.service); });
   for (var note of importedNotes) {
     if (!note.id) note.id = uid();
     if (!note.status) note.status = '';
@@ -6204,6 +6282,34 @@ async function importData(file) {
     }
     setOlapScenarios(sExisting);
     logAction('импорт', 'срезов куба: ' + addedS);
+  }
+  var importedSnaps = imported.olapSnapshots || [];
+  if (importedSnaps.length > 0) {
+    var snExisting = getOlapSnaps();
+    if (mode === 'replace') { snExisting = []; }
+    var addedSn = 0;
+    var snSeen = {};
+    snExisting.forEach(function (s) { snSeen[olapSvcId(s)] = 1; });
+    for (var s2 of importedSnaps) {
+      if (!s2 || !s2.cap) continue;
+      if (!snSeen[olapSvcId(s2)]) { snSeen[olapSvcId(s2)] = 1; snExisting.push(s2); addedSn++; }
+    }
+    setOlapSnaps(snExisting);
+    logAction('импорт', 'снимков куба: ' + addedSn);
+  }
+  var importedComps = imported.olapComparisons || [];
+  if (importedComps.length > 0) {
+    var cpExisting = getOlapComps();
+    if (mode === 'replace') { cpExisting = []; }
+    var addedCp = 0;
+    var cpSeen = {};
+    cpExisting.forEach(function (s) { cpSeen[olapSvcId(s)] = 1; });
+    for (var c2 of importedComps) {
+      if (!c2 || !c2.rows || !c2.labels) continue;
+      if (!cpSeen[olapSvcId(c2)]) { cpSeen[olapSvcId(c2)] = 1; cpExisting.push(c2); addedCp++; }
+    }
+    setOlapComps(cpExisting);
+    logAction('импорт', 'сохранённых сравнений: ' + addedCp);
   }
   if (importedTpls.length > 0) {
     var tExisting = templates;
@@ -6793,6 +6899,56 @@ function setSyncStatus(txt, isErr) {
 function syncLogAction(act, detail) {
   try { if (typeof logAction === 'function') logAction(act, detail); } catch (e) {}
 }
+// ===================== OLAP service notes: sync snapshots & comparisons (planner29) =====================
+function olapSvcId(it) { return ((it && it.name) || '') + '|' + ((it && it.date) || ''); }
+function olapSvcFind(kind) { return notes.find(function (n) { return n && n.service === kind; }); }
+function olapSvcGet(key) { return key === 'olap-snapshots' ? getOlapSnaps() : getOlapComps(); }
+function olapSvcSet(key, arr) { if (key === 'olap-snapshots') setOlapSnaps(arr); else setOlapComps(arr); }
+function olapSvcUnpack(kind, key) {
+  try {
+    var note = olapSvcFind(kind);
+    if (!note || !note.content) return;
+    var remote = null;
+    try { remote = JSON.parse(note.content); } catch (eU) { return; }
+    if (!remote || !Array.isArray(remote.items)) return;
+    var del = (remote.deleted && typeof remote.deleted === 'object') ? remote.deleted : {};
+    var cur = olapSvcGet(key);
+    var seen = {}, merged = [];
+    cur.concat(remote.items).forEach(function (it) {
+      var id = olapSvcId(it);
+      if (del[id]) return;
+      if (!seen[id]) { seen[id] = 1; merged.push(it); }
+    });
+    if (JSON.stringify(merged) !== JSON.stringify(cur)) olapSvcSet(key, merged);
+  } catch (e) {}
+}
+function olapSvcPack(kind, key) {
+  try {
+    var cur = olapSvcGet(key);
+    var note = olapSvcFind(kind);
+    if (!note) {
+      note = { id: 'svc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '⟳ OLAP ' + kind, service: kind, content: '', tags: [], status: '', created: Date.now(), updated: 0 };
+      notes.push(note);
+      try { dbPut(note); } catch (eP0) {}
+    }
+    var old = null;
+    try { old = JSON.parse(note.content); } catch (eP) { old = null; }
+    var prevItems = (old && Array.isArray(old.items)) ? old.items : [];
+    var deleted = (old && old.deleted && typeof old.deleted === 'object') ? old.deleted : {};
+    var prevIds = {}, curIds = {};
+    prevItems.forEach(function (it) { prevIds[olapSvcId(it)] = 1; });
+    cur.forEach(function (it) { curIds[olapSvcId(it)] = 1; });
+    var changed = false, nowMs = Date.now();
+    Object.keys(prevIds).forEach(function (id) {
+      if (!curIds[id] && !deleted[id]) { deleted[id] = nowMs; changed = true; }
+    });
+    if (JSON.stringify(cur) !== JSON.stringify(prevItems) || changed) {
+      note.content = JSON.stringify({ stamp: nowMs, items: cur, deleted: deleted });
+      note.updated = nowMs;
+      try { dbPut(note); } catch (eP2) {}
+    }
+  } catch (e) {}
+}
 async function syncNow(manual) {
   var addr = syncAddr();
   if (!addr) {
@@ -6862,6 +7018,12 @@ async function syncNow(manual) {
       keepT.push(templates[jk]);
     }
     if (tplChanged) { templates = keepT; tplSave(); }
+    // PULL: распаковка служебных OLAP-заметок — снимки и сравнения в KV (planner29)
+    try { olapSvcUnpack('olap-snap', 'olap-snapshots'); } catch (eU1) {}
+    try { olapSvcUnpack('olap-comp', 'olap-comparisons'); } catch (eU2) {}
+    // PUSH: упаковка локальных снимков и сравнений в служебные заметки
+    try { olapSvcPack('olap-snap', 'olap-snapshots'); } catch (eP3) {}
+    try { olapSvcPack('olap-comp', 'olap-comparisons'); } catch (eP4) {}
     // PUSH: свои изменения с прошлой синхронизации
     var lastSync = Number(localStorage.getItem('sg_sync_last') || 0);
     var seen = {};
@@ -6948,7 +7110,7 @@ function initSyncUI() {
 // ===================== Init =====================
 
 // ===================== KV storage: IndexedDB-зеркало тяжёлых ключей localStorage =====================
-const KV_KEYS = ['dashTemplates', 'olap-scenarios', 'sing_cad_v1', 'sql-saved-queries', 'sqlColWidths', 'sql-last-input', 'sg_templates'];
+const KV_KEYS = ['dashTemplates', 'olap-scenarios', 'olap-snapshots', 'olap-comparisons', 'sing_cad_v1', 'sql-saved-queries', 'sqlColWidths', 'sql-last-input', 'sg_templates'];
 let __kvDB = null, __kvReady = false;
 const KV_CACHE = {};
 function kvOpen() { return new Promise(function(res, rej) { if (__kvDB) return res(__kvDB); try { var rq = indexedDB.open('singularity_kv', 1); rq.onupgradeneeded = function(e) { var d = e.target.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); }; rq.onsuccess = function(e) { __kvDB = e.target.result; res(__kvDB); }; rq.onerror = function() { rej(rq.error); }; } catch (e) { rej(e); } }); }
