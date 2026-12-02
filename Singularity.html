@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Singularity build: planner30 -->
+<!-- Singularity build: planner32 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -707,6 +707,8 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
           <button id="sync-test-btn" title="Проверить связь с сервером" style="border:none;border-radius:var(--radius-sm);background:var(--gray-dark);color:#fff;font-size:12px;padding:5px 8px;cursor:pointer;">&#128225;</button>
         </div>
         <div id="sync-status" style="margin-top:4px;font-size:11px;color:var(--text-secondary);">офлайн</div>
+        <button id="sync-wipe-btn" style="width:100%;margin-top:6px;border:none;border-radius:var(--radius-sm);background:rgba(255,59,48,0.12);color:var(--danger);font-size:12px;padding:5px;cursor:pointer;">&#128465; Очистить базу</button>
+        <button id="sync-wipe-local-btn" style="width:100%;margin-top:4px;border:none;border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:12px;padding:5px;cursor:pointer;">&#129529; Очистить это устройство</button>
         </div>
       </div>
       <script>
@@ -6937,6 +6939,7 @@ function olapSvcPack(kind, key) {
   try {
     var cur = olapSvcGet(key);
     var note = olapSvcFind(kind);
+    if (!note && cur.length === 0) return; // после очистки базы пустую служебную заметку не создаём
     if (!note) {
       note = { id: 'svc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '⟳ OLAP ' + kind, service: kind, content: '', tags: [], status: '', created: Date.now(), updated: 0 };
       notes.push(note);
@@ -7009,6 +7012,135 @@ function cadSvcPack() {
   } catch (e) {}
 }
 
+async function wipeAllData() {
+  var L = (window.__i18nLang || 'ru');
+  var q1 = L === 'en'
+    ? 'Do you want to delete EVERYTHING from the database? This erases all notes, templates, cube snapshots, comparisons, the CAD drawing and other app data.'
+    : 'Вы хотите удалить всё из базы? Будут стёрты все заметки, шаблоны, снимки куба, сравнения, чертёж CAD и прочие данные приложения.';
+  if (!confirm(q1)) return;
+  var q2 = L === 'en'
+    ? 'Are you SURE you want to delete EVERYTHING from the database? This action cannot be undone.'
+    : 'Вы точно хотите удалить всё из базы? Это действие необратимо.';
+  if (!confirm(q2)) return;
+  var nowMs = Date.now();
+  // 1) могилки всех заметок (включая служебные) и шаблонов — чтобы данные не вернулись с сервера
+  var delQ = [];
+  try { delQ = JSON.parse(localStorage.getItem('sg_sync_del') || '[]'); } catch (eW0) {}
+  var haveD = {};
+  delQ.forEach(function (d) { if (d && d.id) haveD[d.id] = 1; });
+  for (var i = 0; i < notes.length; i++) {
+    var nid = notes[i].id;
+    if (!haveD[nid]) delQ.push({ id: nid, at: nowMs });
+  }
+  localStorage.setItem('sg_sync_del', JSON.stringify(delQ));
+  var tplDelQ = [];
+  try { tplDelQ = JSON.parse(localStorage.getItem('sg_sync_tpl_del') || '[]'); } catch (eW1) {}
+  var haveT = {};
+  tplDelQ.forEach(function (d) { if (d && d.id) haveT[d.id] = 1; });
+  for (var j = 0; j < templates.length; j++) {
+    var tid = templates[j].id;
+    if (!haveT[tid]) tplDelQ.push({ id: tid, name: templates[j].name || '', kind: templates[j].kind || '', at: nowMs });
+  }
+  localStorage.setItem('sg_sync_tpl_del', JSON.stringify(tplDelQ));
+  // 2) немедленный push могилок на сервер — тогда при следующей синхронизации данные не вернутся
+  var wipeInfo = 'noaddr';
+  var addr = syncAddr();
+  if (addr) {
+    try {
+      var pr = await fetch(addr + '/api/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: [], deleted: delQ, templates: [], tplDeleted: tplDelQ, at: nowMs })
+      });
+      if (pr.ok) {
+        localStorage.setItem('sg_sync_del', '[]');
+        localStorage.setItem('sg_sync_tpl_del', '[]');
+        wipeInfo = 'ok';
+      } else { wipeInfo = 'http' + pr.status; }
+    } catch (eW2) { wipeInfo = 'offline'; }
+  }
+  // 3) очистка локальных хранилищ: заметки, KV (IndexedDB), кэш, курсоры seen
+  try { await dbClear(); } catch (eW3) {}
+  try {
+    var kdb = await kvOpen();
+    await new Promise(function (res2) {
+      var tx = kdb.transaction('kv', 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.oncomplete = function () { res2(); };
+      tx.onerror = function () { res2(); };
+      tx.onabort = function () { res2(); };
+    });
+  } catch (eW4) {}
+  for (var kc in KV_CACHE) { try { delete KV_CACHE[kc]; } catch (eW5) {} }
+  try { localStorage.removeItem('sg_sync_seen'); } catch (eW6) {}
+  try { localStorage.removeItem('sg_sync_tpl_seen'); } catch (eW6b) {}
+  notes = [];
+  templates = [];
+  currentNote = null;
+  changeMarks = {};
+  renderSidebar();
+  renderTags();
+  switchView('editor');
+  showEmptyState();
+  if (wipeInfo === 'ok') {
+    setSyncStatus(L === 'en' ? 'Wiped: device + server' : 'База очищена: устройство + сервер');
+    alert(L === 'en' ? 'All data erased on this device and on the server.' : 'Все данные стёрты на этом устройстве и на сервере.');
+  } else {
+    setSyncStatus(L === 'en' ? 'Wiped locally, server not reached' : 'Очищено локально, сервер не доступен', true);
+    alert(L === 'en'
+      ? 'Data erased locally, but the server was not reached. Deletion marks are queued: server notes will be erased on the next successful sync. Run the wipe on other devices too.'
+      : 'Данные стёрты локально, но сервер недоступен. Могилки поставлены в очередь: заметки на сервере удалятся при следующей успешной синхронизации. На других устройствах запустите очистку тоже.');
+  }
+}
+
+async function wipeLocalData() {
+  var L = (window.__i18nLang || 'ru');
+  var q1 = L === 'en'
+    ? 'Delete EVERYTHING from THIS DEVICE? Server data is kept.'
+    : 'Вы хотите удалить всё с этого устройства? Данные на сервере сохранятся.';
+  if (!confirm(q1)) return;
+  var q2 = L === 'en'
+    ? 'Are you SURE you want to wipe THIS DEVICE? Everything will be erased here and restored from the server at the next sync.'
+    : 'Вы точно хотите удалить всё с этого устройства? Данные на сервере сохранятся и вернутся при следующей синхронизации.';
+  if (!confirm(q2)) return;
+  var hasAddr = !!syncAddr();
+  // 1) очистка локальных хранилищ (как при полной очистке)
+  try { await dbClear(); } catch (eWL1) {}
+  try {
+    var kdb = await kvOpen();
+    await new Promise(function (res2) {
+      var tx = kdb.transaction('kv', 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.oncomplete = function () { res2(); };
+      tx.onerror = function () { res2(); };
+      tx.onabort = function () { res2(); };
+    });
+  } catch (eWL2) {}
+  for (var kc in KV_CACHE) { try { delete KV_CACHE[kc]; } catch (eWL3) {} }
+  // 2) сброс курсоров: следующая синхронизация заберёт с сервера всё заново
+  try { localStorage.removeItem('sg_sync_seen'); } catch (eWL4) {}
+  try { localStorage.removeItem('sg_sync_tpl_seen'); } catch (eWL4b) {}
+  try { localStorage.removeItem('sg_sync_last'); } catch (eWL4c) {}
+  // очереди могилок НЕ трогаем: запланированные удаления должны уйти на сервер
+  // 3) могилки НЕ ставим: сервер ничего не узнает, его данные остаются
+  notes = [];
+  templates = [];
+  currentNote = null;
+  changeMarks = {};
+  renderSidebar();
+  renderTags();
+  switchView('editor');
+  showEmptyState();
+  setSyncStatus(L === 'en' ? 'Device wiped, server untouched' : 'Устройство очищено, сервер не тронут');
+  alert(L === 'en'
+    ? (hasAddr
+        ? 'This device is wiped. Server data is intact and will be restored at the next sync.'
+        : 'This device is wiped. No sync server is configured, so nothing will be restored.')
+    : (hasAddr
+        ? 'Устройство очищено. Данные на сервере не тронуты и вернутся при следующей синхронизации.'
+        : 'Устройство очищено. Адрес сервера не задан — восстанавливать будет нечего.'));
+}
+
 async function syncNow(manual) {
   var addr = syncAddr();
   if (!addr) {
@@ -7026,10 +7158,15 @@ async function syncNow(manual) {
     for (i = 0; i < notes.length; i++) byId[notes[i].id] = notes[i];
     var changedIds = {};
     var snotes = data.notes || [];
+    var wipeDelQ = [];
+    try { wipeDelQ = JSON.parse(localStorage.getItem('sg_sync_del') || '[]'); } catch (eWD0) {}
     // PULL: серверные заметки новее локальных — забираем
     for (i = 0; i < snotes.length; i++) {
       sn = snotes[i];
       if (!sn || !sn.id) continue;
+      var wt = 0;
+      for (var wi = 0; wi < wipeDelQ.length; wi++) if (wipeDelQ[wi] && wipeDelQ[wi].id === sn.id) wt = Number(wipeDelQ[wi].at || 0);
+      if (wt && wt >= Number(sn.updated || sn.created || 0)) continue;
       var ln = byId[sn.id];
       if (!ln || (Number(sn.updated || sn.created || 0) > Number(ln.updated || ln.created || 0))) {
         await dbPut(sn);
@@ -7052,11 +7189,16 @@ async function syncNow(manual) {
     notes = notes.filter(function (n) { return byId[n.id]; });
     // PULL: шаблоны заметок с сервера — по id, при совпадении имени+типа берём новее
     var stpl = Array.isArray(data.templates) ? data.templates : [];
+    var tplWipeQ = [];
+    try { tplWipeQ = JSON.parse(localStorage.getItem('sg_sync_tpl_del') || '[]'); } catch (eWD1) {}
     var tplTombs = data.tplTombstones || {};
     var tplChanged = 0;
     for (i = 0; i < stpl.length; i++) {
       var st = stpl[i];
       if (!st || !st.id || !st.name || !st.kind) continue;
+      var wt2 = 0;
+      for (var wi2 = 0; wi2 < tplWipeQ.length; wi2++) if (tplWipeQ[wi2] && tplWipeQ[wi2].id === st.id) wt2 = Number(tplWipeQ[wi2].at || 0);
+      if (wt2 && wt2 >= Number(st.created || 0)) continue;
       var tombT = Number(tplTombs[st.id] || 0);
       if (tombT && Number(st.created || 0) <= tombT) continue;
       var ltT = null;
@@ -7163,6 +7305,10 @@ function initSyncUI() {
       .then(function (j) { setSyncStatus('\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u00B7 \u0437\u0430\u043C\u0435\u0442\u043E\u043A: ' + (j.notes !== undefined ? j.notes : '?')); })
       .catch(function (e) { setSyncStatus('\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442: ' + (e && e.message ? e.message : ''), true); });
   };
+  var btnW = document.getElementById('sync-wipe-btn');
+  if (btnW) btnW.onclick = function () { wipeAllData(); };
+  var btnWL = document.getElementById('sync-wipe-local-btn');
+  if (btnWL) btnWL.onclick = function () { wipeLocalData(); };
   if (localStorage.getItem('sg_sync_addr')) syncNow(false);
   if (syncTimer) clearInterval(syncTimer);
   syncTimer = setInterval(function () { if (localStorage.getItem('sg_sync_addr')) syncNow(false); }, 5 * 60 * 1000);
