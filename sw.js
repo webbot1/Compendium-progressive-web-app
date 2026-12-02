@@ -3,7 +3,7 @@
 // кэш используется только при недоступности сети (офлайн).
 // Свежая версия, полученная с хостинга, автоматически закэшируется
 // и будет отдаваться офлайн, пока не выйдет новая.
-const CACHE_NAME = 'singularity-v1';
+const CACHE_NAME = 'singularity-v2';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(

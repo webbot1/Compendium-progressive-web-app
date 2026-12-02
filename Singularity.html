@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Singularity build: planner29 -->
+<!-- Singularity build: planner30 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -6037,6 +6037,7 @@ async function exportData() {
     await emit(',\n  "olapScenarios": ' + reind(JSON.stringify(getOlapScenarios(), null, 2), 2));
     await emit(',\n  "olapSnapshots": ' + reind(JSON.stringify(getOlapSnaps(), null, 2), 2));
     await emit(',\n  "olapComparisons": ' + reind(JSON.stringify(getOlapComps(), null, 2), 2));
+    await emit(',\n  "cadDrawing": ' + JSON.stringify(cadSvcObj()));
     await emit(',\n  "templates": ' + reind(JSON.stringify(templates, null, 2), 2));
     await emit(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
     await emit('\n}');
@@ -6067,6 +6068,7 @@ async function exportData() {
       c.push(',\n  "olapScenarios": ' + reind2(JSON.stringify(getOlapScenarios(), null, 2), 2));
       c.push(',\n  "olapSnapshots": ' + reind2(JSON.stringify(getOlapSnaps(), null, 2), 2));
       c.push(',\n  "olapComparisons": ' + reind2(JSON.stringify(getOlapComps(), null, 2), 2));
+      c.push(',\n  "cadDrawing": ' + JSON.stringify(cadSvcObj()));
       c.push(',\n  "templates": ' + reind2(JSON.stringify(templates, null, 2), 2));
       c.push(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
       c.push('\n}');
@@ -6310,6 +6312,15 @@ async function importData(file) {
     }
     setOlapComps(cpExisting);
     logAction('импорт', 'сохранённых сравнений: ' + addedCp);
+  }
+  var importedCad = imported.cadDrawing || null;
+  if (importedCad && importedCad.data) {
+    var localCadAt = cadSvcGetSavedAt() || 0;
+    var remoteCadAt = Number(importedCad.savedAt || 0);
+    if (mode === 'replace' || remoteCadAt > localCadAt) {
+      try { kvSave('sing_cad_v1', importedCad.data); } catch (eCad) {}
+      logAction('импорт', 'чертёж CAD' + (mode !== 'replace' ? ' (более свежий)' : ''));
+    }
   }
   if (importedTpls.length > 0) {
     var tExisting = templates;
@@ -6949,6 +6960,55 @@ function olapSvcPack(kind, key) {
     }
   } catch (e) {}
 }
+function cadSvcObj() {
+  try {
+    var raw = kvLoad('sing_cad_v1');
+    if (!raw) return null;
+    var at = 0;
+    try { at = Number(JSON.parse(raw).savedAt || 0); } catch (eX) {}
+    return { savedAt: at, data: raw };
+  } catch (e) { return null; }
+}
+function cadSvcGetSavedAt() {
+  var o = cadSvcObj();
+  return o ? o.savedAt : 0;
+}
+function cadSvcUnpack() {
+  try {
+    var note = olapSvcFind('cad-draw');
+    if (!note || !note.content) return;
+    var remote = null;
+    try { remote = JSON.parse(note.content); } catch (eU) { return; }
+    if (!remote || !remote.data) return;
+    var localAt = cadSvcGetSavedAt() || 0;
+    var remoteAt = Number(remote.savedAt || 0);
+    if (remoteAt > localAt) {
+      try { kvSave('sing_cad_v1', remote.data); } catch (eW) {}
+    }
+  } catch (e) {}
+}
+function cadSvcPack() {
+  try {
+    var obj = cadSvcObj();
+    if (!obj) return;
+    var note = olapSvcFind('cad-draw');
+    if (!note) {
+      note = { id: 'svc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '⟳ CAD чертёж', service: 'cad-draw', content: '', tags: [], status: '', created: Date.now(), updated: 0 };
+      notes.push(note);
+      try { dbPut(note); } catch (eP0) {}
+    }
+    var remoteAt = 0;
+    try { remoteAt = Number(JSON.parse(note.content || '{}').savedAt || 0); } catch (eR) {}
+    if (obj.savedAt < remoteAt) return; // локальная версия старее — не затираем
+    var fresh = JSON.stringify({ savedAt: obj.savedAt, data: obj.data });
+    if (note.content !== fresh) {
+      note.content = fresh;
+      note.updated = Date.now();
+      try { dbPut(note); } catch (eP2) {}
+    }
+  } catch (e) {}
+}
+
 async function syncNow(manual) {
   var addr = syncAddr();
   if (!addr) {
@@ -7021,9 +7081,11 @@ async function syncNow(manual) {
     // PULL: распаковка служебных OLAP-заметок — снимки и сравнения в KV (planner29)
     try { olapSvcUnpack('olap-snap', 'olap-snapshots'); } catch (eU1) {}
     try { olapSvcUnpack('olap-comp', 'olap-comparisons'); } catch (eU2) {}
+    try { cadSvcUnpack(); } catch (eU3) {}
     // PUSH: упаковка локальных снимков и сравнений в служебные заметки
     try { olapSvcPack('olap-snap', 'olap-snapshots'); } catch (eP3) {}
     try { olapSvcPack('olap-comp', 'olap-comparisons'); } catch (eP4) {}
+    try { cadSvcPack(); } catch (eP5) {}
     // PUSH: свои изменения с прошлой синхронизации
     var lastSync = Number(localStorage.getItem('sg_sync_last') || 0);
     var seen = {};
@@ -11492,6 +11554,7 @@ function saveDraft(force){
   S.saveTimer=setTimeout(function(){
     try{
       kvSave('sing_cad_v1', JSON.stringify({
+        savedAt:Date.now(),
         ents:S.ents, view:S.view, color:S.color,
         grid:S.grid, gridSz:S.gridSz, snapGrid:S.snapGrid, snapSz:S.snapSz,
         ortho:S.ortho, osnap:S.osnap,

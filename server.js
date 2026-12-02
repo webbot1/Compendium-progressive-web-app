@@ -155,7 +155,7 @@ function setCORS(res) {
 
 function sendJson(res, code, obj) {
   var body = JSON.stringify(obj);
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(body);
 }
 
@@ -173,18 +173,44 @@ function readBody(req, cb) {
   req.on("error", function () { cb(""); });
 }
 
-function serveHtml(res) {
-  fs.readFile(HTML_FILE, function (err, data) {
-    if (err) {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end("<html><body style='font-family:sans-serif;padding:2em'>"
-        + "<h2>Singularity Sync Server</h2>"
-        + "<p>Сервер работает, но файл <b>Singularity.html</b> не найден рядом с server.js.</p>"
-        + "<p>Положите приложение в ту же папку и перезапустите сервер.</p>"
-        + "</body></html>");
+function serveHtml(req, res) {
+  fs.stat(HTML_FILE, function (statErr, st) {
+    var etag = statErr ? null : ('"' + st.size + '-' + st.mtimeMs.toString(36) + '"');
+    if (etag && req.headers["if-none-match"] === etag) {
+      res.writeHead(304, { "Cache-Control": "no-cache", "ETag": etag });
+      res.end();
       return;
     }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    fs.readFile(HTML_FILE, function (err, data) {
+      if (err) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+        res.end("<html><body style='font-family:sans-serif;padding:2em'>"
+          + "<h2>Singularity Sync Server</h2>"
+          + "<p>Сервер работает, но файл <b>Singularity.html</b> не найден рядом с server.js.</p>"
+          + "<p>Положите приложение в ту же папку и перезапустите сервер.</p>"
+          + "</body></html>");
+        return;
+      }
+      var headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+      if (etag) { headers["ETag"] = etag; headers["Last-Modified"] = st.mtime.toUTCString(); }
+      res.writeHead(200, headers);
+      res.end(data);
+    });
+  });
+}
+
+// Отдаёт файл базы синхронизации (резервная копия)
+function serveDbFile(res) {
+  fs.readFile(DB_FILE, function (err, data) {
+    if (err) {
+      sendJson(res, 200, { ok: true, notes: [], tombstones: {}, templates: [], tplTombstones: [], notesCount: 0 });
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="sync_db.json"',
+      "Cache-Control": "no-store"
+    });
     res.end(data);
   });
 }
@@ -314,7 +340,7 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
-  serveHtml(res);
+  serveHtml(req, res);
 });
 
 server.listen(PORT, "0.0.0.0", function () {
