@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Singularity build: planner32 -->
+<!-- Singularity build: planner33 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -3314,7 +3314,7 @@ function tblFilterMenuOpen(btn, ci, n, fst) {
   function mkSortBtn(label, dir) {
     var b = document.createElement('button'); b.type='button'; b.textContent = label;
     if (f.sort === dir) b.classList.add('active');
-    b.onclick = function(e) { e.stopPropagation(); f.sort = (f.sort === dir ? 0 : dir); tblFilterMenuClose(); renderTableNoteEditor(); };
+    b.onclick = function(e) { e.stopPropagation(); f.sort = (f.sort === dir ? 0 : dir); fst.cols.forEach(function(of, oci) { if (oci !== ci && of.sort) of.sort = 0; }); tblFilterMenuClose(); renderTableNoteEditor(); };
     return b;
   }
   sortRow.appendChild(mkSortBtn('А \u2192 Я', 1));
@@ -3399,13 +3399,45 @@ function tblFilterMenuOpen(btn, ci, n, fst) {
     allCb.checked = allOn;
     allCb.indeterminate = someOn && !allOn;
   }
+  function rowsByOthers() {
+    var out = [];
+    n.rows.forEach(function(row) {
+      var ok = true;
+      for (var c = 0; c < fst.cols.length && ok; c++) {
+        if (c === ci) continue;
+        var of = fst.cols[c];
+        if (!of.search && of.selected === null) continue;
+        var txt = tblCellText(row[c]); var isE = txt.trim() === '';
+        if (of.search && !isE && txt.toLowerCase().indexOf(of.search.toLowerCase()) === -1) ok = false;
+        if (ok && of.selected !== null && !of.selected[isE ? EMPTY : txt]) ok = false;
+      }
+      if (ok) out.push(row);
+    });
+    return out;
+  }
+  function liveApply() {
+    f.search = search.value.trim();
+    var map = {}, allOn = true;
+    vals.forEach(function(k) { if (checkboxes[k].checked) map[k] = true; else allOn = false; });
+    f.selected = allOn ? null : map;
+    var cnts = {};
+    rowsByOthers().forEach(function(row) {
+      var txt = tblCellText(row[ci]); var isE = txt.trim() === '';
+      var key = isE ? EMPTY : txt;
+      cnts[key] = (cnts[key] || 0) + 1;
+    });
+    vals.forEach(function(k) { var el = itemEls[k].querySelector('.fc'); if (el) el.textContent = cnts[k] || 0; });
+    renderTableNoteEditor();
+  }
+  var liveTimer = null;
+  function liveApplyDebounced(d) { if (liveTimer) clearTimeout(liveTimer); liveTimer = setTimeout(liveApply, d || 150); }
   allCb.addEventListener('change', function() {
     var makeOn = allCb.checked;
     visibleKeys().forEach(function(k) { checkboxes[k].checked = makeOn; });
     allCb.indeterminate = false;
   });
-  vals.forEach(function(k) { checkboxes[k].addEventListener('change', updateSelectAll); });
-  search.addEventListener('input', updateListVisibility);
+  vals.forEach(function(k) { checkboxes[k].addEventListener('change', function() { updateSelectAll(); liveApplyDebounced(150); }); });
+  search.addEventListener('input', function() { updateListVisibility(); liveApplyDebounced(300); });
   search.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); okBtn.onclick(e); } });
   updateSelectAll();
 
