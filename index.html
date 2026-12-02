@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Singularity build: planner33 -->
+<!-- Singularity build: planner34 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -5367,6 +5367,8 @@ function olapWireOnce() {
     OLAP.tipWired = true;
     var tb = document.createElement('div'); tb.id = 'olap-tipbox'; tb.className = 'hidden'; document.body.appendChild(tb);
     document.addEventListener('mousemove', function(e) {
+      var box0 = document.getElementById('olap-tipbox');
+      if (box0 && (e.target === box0 || (e.target.closest && e.target.closest('#olap-tipbox')))) return;
       var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
       var box = document.getElementById('olap-tipbox'); if (!box) return;
       if (el) {
@@ -5378,6 +5380,11 @@ function olapWireOnce() {
       } else box.classList.add('hidden');
     }, true);
     document.addEventListener('click', function(e) {
+      var box0 = document.getElementById('olap-tipbox');
+      if (box0 && (e.target === box0 || (e.target.closest && e.target.closest('#olap-tipbox')))) {
+        if (box0.scrollHeight > box0.clientHeight + 2) return;
+        box0.classList.add('hidden'); return;
+      }
       var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
       var box = document.getElementById('olap-tipbox'); if (!box) return;
       if (el) {
@@ -11848,7 +11855,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 .olap-table th, .olap-table td { border: none; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px 10px; text-align: right; white-space: nowrap; }
 .olap-table td.olap-cell-text { text-align: left; white-space: pre-wrap; word-break: break-word; min-width: 90px; max-width: 320px; }
 .olap-table td.olap-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
-#olap-tipbox { position: fixed; z-index: 99999; max-width: 380px; max-height: 50vh; overflow: auto; white-space: pre-wrap; word-break: break-word; background: var(--mac-panel-solid, #ffffff); color: var(--text-main); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); padding: 8px 10px; font-size: 12px; pointer-events: none; }
+#olap-tipbox { position: fixed; z-index: 99999; max-width: 380px; max-height: 50vh; overflow: auto; white-space: pre-wrap; word-break: break-word; background: var(--mac-panel-solid, #ffffff); color: var(--text-main); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); padding: 8px 10px; font-size: 12px; pointer-events: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .olap-table th { background: var(--olap-solid, var(--gray-light)); font-weight: 600; }
 .olap-table th.olap-pin-h { position: sticky; top: 0; z-index: 3; background: var(--olap-solid) !important; }
 .olap-table .olap-pin-c { position: sticky; left: 0; z-index: 2; background: var(--olap-solid) !important; }
