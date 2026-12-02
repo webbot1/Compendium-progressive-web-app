@@ -14,7 +14,9 @@
     - [3. SQL-аналитика (SQLite движок)](#3-sql-аналитика-sqlite-движок)
     - [4. Проекты, Логи и ТРИЗ](#4-проекты-логи-и-триз)
     - [5. Чертежный модуль (Аналог AutoCAD R13)](#5-чертежный-модуль-аналог-autocad-r13)
-    - [6. Онлайн-аналитика OLAP](#онлайн-аналитика-olap)
+    - [6. Онлайн-аналитика OLAP (Куб)](#6-онлайн-аналитика-olap-куб)
+  - [📅 Планировщик задач](#-планировщик-задач)
+  - [📖 Словарь терминов](#-словарь-терминов)
   - [🗄 Сборка Классик и синхронизация по сети](#-сборка-классик-и-синхронизация-по-сети)
 - **[English](#english)**
   - [🌐 Concept & Accessibility](#-concept--accessibility)
@@ -24,7 +26,9 @@
     - [3. SQL Analytics (SQLite Engine)](#3-sql-analytics-sqlite-engine)
     - [4. Projects, Logs, and TRIZ](#4-projects-logs-and-triz)
     - [5. Drawing Module (Early AutoCAD R13 Paradigm)](#5-drawing-module-early-autocad-r13-paradigm)
-    - [6. OLAP - Online Analytics](#olap---online-analytics)
+    - [6. OLAP - Online Analytics (Cube)](#6-olap---online-analytics-cube)
+  - [📅 Task Scheduler](#-task-scheduler)
+  - [📖 Glossary of Terms](#-glossary-of-terms)
   - [🗄 Classic Build & Network Sync](#-classic-build--network-sync)
 
 ---
@@ -39,7 +43,8 @@
 <summary>Показать</summary>
 
 * **Полная кроссплатформенность:** Работает онлайн, как веб-офлайн (PWA приложение), а также в виде отдельных сборок с диска устройства (APK для Android и EXE для Windows). Внутри APK и EXE используются свои изолированные WEB-окружения (WebView).
-* **Локальное хранение:** Все данные хранятся в `localStorage` вашего браузера или WebView. Полная приватность — никаких внешних серверов. Имеется поддержка сервера в локальной сети.
+* **Локальное хранение:** Все данные хранятся только на вашем устройстве — заметки, база SQL и тяжёлые данные (срезы куба, снимки, лог действий, чертежи, ТРИЗ) — в `IndexedDB` вашего браузера или WebView, а мелкие настройки интерфейса — в `localStorage`. Полная приватность — никаких внешних серверов. Имеется поддержка сервера в локальной сети.
+* **Переносимость хранилища:** при обновлении с ранних версий данные из `localStorage` автоматически мигрируют в `IndexedDB` при первом запуске — вручную ничего переносить не нужно.
 * **Автономность:** При первом запуске библиотека SQL кэшируется для работы офлайн. Дашборды и Лог работают офлайн «из коробки».
 * **Перенос данных:** Файл базы данных легко переносится между устройствами любым удобным способом (например, через облако).
 
@@ -119,9 +124,36 @@
 
 </details>
 
-### Онлайн-аналитика OLAP
+#### 6. Онлайн-аналитика OLAP (Куб)
+
 <details>
-<summary>SQL: OLAP-запрос по дефицитам упаковки (ноябрь 2026)</summary>
+<summary>Показать описание и возможности</summary>
+
+**Что это такое.** OLAP (Online Analytical Processing — «аналитическая обработка данных в реальном времени») — классическая технология многомерного анализа: вместо листания тысяч строк вы собираете из них компактную матрицу. Строки и колонки матрицы — это **измерения** (например, категория, месяц, исполнитель), а внутри ячеек считаются **меры** (суммы, средние, количества). Проще всего представить куб как «сводную таблицу» из Excel, но встроенную прямо в заметку: все вычисления выполняются браузером на движке SQLite, без сервера и интернета.
+
+Возможности куба:
+
+* **Источник:** любая табличная заметка базы. Перед построением данные можно подготовить SQL-запросом (раздел 3) — результат запроса тоже годится в источник.
+* **Измерения (строки и колонки):** порядок измерений задаёт иерархию — чем левее (или выше), тем крупнее группировка. Поддерживаются «хлебные крошки»: уровень можно свернуть и развернуть обратно (сверление, drill-down).
+* **Вычисляемые измерения:** при добавлении измерения доступна трансформация: Год, Месяц (ГГГГ-ММ), Квартал, День, День недели, Целая часть, Корзина ×10, Корзина ×100, ЗАГЛАВНЫЕ. Столбец дат группируется по месяцам, числовой столбец — по десяткам и сотням. В шапке и «крошках» имя выглядит понятно, например «Месяц(Дедлайн)», а сверление и срезы учитывают трансформацию автоматически.
+* **Меры (агрегации):**
+  * числовые — СУММА, СРЕДНЕЕ, МИНИМУМ, МАКСИМУМ, КОЛИЧЕСТВО, РАЗНЫХ (количество уникальных значений);
+  * текстовые — СПИСОК (все значения ячейки через запятую), СПИСОК ПОСТРОЧНО (каждое значение с новой строки), ПЕРВОЕ и ПОСЛЕДНЕЕ (первое/последнее значение группы в порядке строк таблицы). Текстовые меры показывают в ячейках перечни, имена и комментарии — отчёт отвечает не только «сколько», но и «из чего состоит».
+* **Срезы (фильтры):** ограничение данных по значениям столбцов. Конфигурация куба (измерения, меры, срезы, представления) сохраняется кнопкой 💾 и восстанавливается через 📂 — любимые срезы переключаются в один тап.
+* **Представления:** само значение, % от итога, % по строкам, % по колонкам, ранг, нарастающий итог. Для текстовых мер представления не применяются — ячейка показывает само значение.
+* **Тепловая карта:** числовые ячейки подкрашиваются по величине — пики и провалы видны без чтения цифр (на текст она не влияет).
+* **Топ-N и сортировка:** показываются только крупнейшие значения, остальное сворачивается в строку «Прочие»; сортировка по имени или по величине (текстовые меры сортируются по алфавиту, детерминированно).
+* **Подсказки:** длинные текстовые значения в ячейках (например, большие списки) обрезаются с многоточием; полный текст показывается по наведению курсора или тапу на телефоне — таблица не растягивается.
+* **Снимки (📸):** фиксируют результат построения куба на текущий момент — строки и значения всех числовых мер. Хранится до 20 снимков. Два снимка можно сравнить (⚖️): таблица «A / B / Δ / Δ %» по каждой мере с подсветкой расхождений зелёным/красным. Это основа what-if анализа: снимок рабочей таблицы = «как есть», снимок копии с изменёнными параметрами = «что если» — разница видна сразу.
+* **График (📈):** построение диаграмм прямо из куба — столбцы или линии по строкам либо по колонкам, выбор любой числовой меры. Отрицательные значения рисуются ниже нулевой линии красным, значения подписываются прямо на диаграмме; рендер на чистом SVG без библиотек.
+* **Бары (📊):** в каждой числовой ячейке рисуется полоска, пропорциональная значению от максимума колонки. С честной нулевой линией: положительные — зелёные вправо от нуля, отрицательные — красные влево, так что знаки различимы с первого взгляда. Работает поверх тепловой карты и во всех итогах.
+* **Дополнительно:** транспонирование (строки ↔ колонки), формулы поверх мер, закрепление шапки и столбца, просмотр сгенерированного SQL-запроса.
+* **Экспорт:** результат сохраняется в табличную заметку и в Excel (с сохранением структуры и итогов) — готовый отчёт в пару тапов.
+
+</details>
+
+<details>
+<summary>Пример SQL: OLAP-запрос по дефицитам упаковки (ноябрь 2026)</summary>
 
 ```sql
 -- 1. Поступления готовой продукции: все фасовщики одной таблицей
@@ -284,6 +316,51 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
+### 📅 Планировщик задач
+
+<details>
+<summary>Показать</summary>
+
+**Планировщик** — календарь для задач из канбана: каждая задача со сроком попадает на конкретный день, и рабочий день виден целиком — что запланировано, что выполнено, что просрочено.
+
+* **Виды:** день, неделя, месяц. В видах недели и месяца задачи перетаскиваются между днями (drag & drop) — перенести «на завтра» или «на следующую неделю» можно одним движением.
+* **Повторения:** задачи с повторением (каждый день, будни Пн–Пт, каждую неделю, месяц, год) при выполнении автоматически переносятся на следующую дату по правилу повторения. Пример: «Оплатить счёт» каждый месяц — сделали в феврале, появилась запись на март.
+* **Просроченные:** задачи с датой в прошлом и незакрытым статусом подсвечиваются в отдельном списке — ничего не теряется.
+* **Диапазоны:** задача может занимать период (дата начала — дата окончания), например командировка или этап проекта; она отображается на каждом дне диапазона.
+* **Связь с канбаном:** отметка «✅ Готово» в Планировщике меняет статус задачи в канбане и наоборот — статус всегда один и тот же в обоих видах.
+* **Быстрые действия:** перенос несделанных задач на завтра одним тапом; задача без срока не попадает в календарь, но остаётся в канбане.
+
+</details>
+
+### 📖 Словарь терминов
+
+<details>
+<summary>Показать</summary>
+
+* **SQL** (Structured Query Language — «язык структурированных запросов») — стандартный язык общения с базами данных: выборка, фильтрация, группировка, объединение таблиц. Пример: `SELECT Имя FROM Сотрудники WHERE Стаж > 5`.
+* **SQLite** — компактная встраиваемая база данных: целая СУБД в одном файле, без отдельного сервера. В Сингулярности она работает прямо в браузере (через библиотеку SQL.js), поэтому запросы выполняются офлайн.
+* **CTE** (Common Table Expression) — «временная таблица» внутри запроса (`WITH x AS (...)`): позволяет разбить сложный запрос на читаемые шаги. В примерах ниже используется целая цепочка таких шагов (`CREATE TEMP TABLE`).
+* **JOIN** — соединение двух таблиц по общему столбцу. LEFT JOIN берёт все строки левой таблицы, даже если пары в правой не нашлось (пропуски заполняются пустыми значениями).
+* **fold()** — собственная функция Сингулярности для сравнения текста без учёта регистра, включая кириллицу (в SQLite для этого нет стандартного аналога).
+* **OLAP** (Online Analytical Processing) — многомерный анализ данных: свёртка строк в матрицу по измерениям и мерам. В повседневной практике — «сводная таблица» (pivot table).
+* **Измерение** — столбец, по которому группируются данные (кто, где, когда). **Мера** — то, что считается внутри каждой ячейки (число или список). **Агрегация** — способ свёртки (сумма, среднее, количество и т.д.).
+* **Сверление (drill-down)** — переход от общей группировки к детальной: из «итого за год» — к месяцам, из месяцев — к конкретным строкам.
+* **Срез** — фильтр, ограничивающий данные (например, только статус «Готово» и только 2026 год).
+* **Снимок куба** — зафиксированный результат построения куба (строки и значения мер) на момент снятия. Снимки сравниваются между собой и показывают, как изменились данные.
+* **What-if анализ** — анализ «что если»: данные копируются, в копии меняются параметры, и разница в результатах сравнивается с базовым вариантом (например, через снимки куба).
+* **Канбан** — доска задач с колонками-статусами («Сделать», «В процессе», «Готово»); метод визуального управления работой.
+* **ТРИЗ** — Теория Решения Изобретательских Задач (Г. С. Альтшуллер); **АРИЗ** — Алгоритм Решения Изобретательских Задач, её пошаговая методика.
+* **CAD** (Computer-Aided Design) — системы автоматизированного черчения (AutoCAD и аналоги). **DXF** — обменный формат чертежей; **SVG** — векторная графика (чертёж не теряет чёткости при любом увеличении); **PNG** — растровое изображение.
+* **AutoLISP** — язык сценариев AutoCAD; в Сингулярности чертежи можно описывать похожим лисп-подобным кодом.
+* **PWA** (Progressive Web App) — веб-приложение, которое устанавливается на устройство как обычное приложение и умеет работать офлайн.
+* **WebView** — «встроенный браузер» внутри мобильного или настольного приложения: в нём исполняются APK/EXE-сборки.
+* **localStorage** — встроенное хранилище браузера: данные лежат на вашем устройстве, а не на сервере.
+* **Node.js** — среда запуска JavaScript вне браузера; файл `server.js` поднимает локальный сервер синхронизации.
+* **Диаграмма Ганта** — горизонтальные полосы на оси времени, показывающие длительность и последовательность этапов.
+* **JSON** — универсальный текстовый формат обмена данными, одинаково читаемый человеком и программой.
+
+</details>
+
 ### 🗄 Сборка Классик и синхронизация по сети
 
 <details>
@@ -308,7 +385,8 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 <summary>Show</summary>
 
 * **True Cross-Platform:** Works online, web-offline (as a Progressive Web App - PWA), and natively from device storage (APK for Android, EXE for Windows). APK and EXE versions run in isolated web environments (WebView).
-* **Local Storage:** All data is kept inside your browser's or WebView's `localStorage`. Complete privacy — no external servers. Support for a server on a local network is available.
+* **Local Storage:** All data is stored on your device only — notes, the SQL database, and heavy data (cube slices, snapshots, action log, drawings, TRIZ) — in the `IndexedDB` of your browser or WebView, while small interface settings live in `localStorage`. Complete privacy — no external servers. Support for a server on a local network is available.
+* **Storage Migration:** when upgrading from earlier versions, data is automatically migrated from `localStorage` to `IndexedDB` on first launch — no manual transfer needed.
 * **Offline-First:** On the first launch, the SQL library is cached for offline use. Dashboards and Logs work offline out of the box.
 * **Data Portability:** The database file can be transferred between devices using any preferred method (e.g., via cloud storage).
 
@@ -388,11 +466,36 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
-### OLAP - Online Analytics
-More on OLAP: An example of implementing a cube in SQL
+#### 6. OLAP - Online Analytics (Cube)
 
 <details>
-<summary>Click to expand an example of a sequence of SQL queries</summary>
+<summary>Show description and features</summary>
+
+**What it is.** OLAP (Online Analytical Processing) is a classic technology for multidimensional data analysis: instead of scrolling through thousands of rows, you assemble them into a compact matrix. The rows and columns of the matrix are **dimensions** (e.g., category, month, assignee), while **measures** (sums, averages, counts) are computed inside each cell. The easiest way to think of the Cube is as an Excel pivot table built right into a note: all calculations run in your browser on the SQLite engine — no server, no internet connection.
+
+Cube features:
+
+* **Source:** any table note in the database. Data can be preprocessed with an SQL query (section 3) — the query result also serves as a source.
+* **Dimensions (rows and columns):** the order of dimensions defines the hierarchy — the further left (or up), the coarser the grouping. "Breadcrumbs" are supported: collapse or expand levels on demand (drill-down).
+* **Calculated dimensions:** when adding a dimension you can pick a transformation: Year, Month (YYYY-MM), Quarter, Day, Day of week, Integer part, Bucket ×10, Bucket ×100, UPPERCASE. A date column groups by month, a numeric column groups by tens or hundreds. Headers and breadcrumbs show friendly names like "Month(Deadline)", and drill-down and slices apply the transformation automatically.
+* **Measures (aggregations):**
+  * numeric — SUM, AVERAGE, MIN, MAX, COUNT, COUNT DISTINCT (unique values);
+  * text — LIST (all cell values comma-separated), LIST (LINES) (one value per line), FIRST and LAST (first/last value of the group in table row order). Text measures show lists, names, and comments inside cells — the report answers not only "how much" but also "what it consists of".
+* **Slices (filters):** restrict the data by column values. The cube configuration (dimensions, measures, slices, views) is saved with 💾 and restored with 📂 — favorite views switch in a single tap.
+* **Views:** raw value, % of total, % by rows, % by columns, rank, running total. Views do not apply to text measures — the cell shows the raw value.
+* **Heatmap:** numeric cells are shaded by magnitude — peaks and dips are visible without reading the numbers (text is never shaded).
+* **Top-N and sorting:** only the largest values are shown, the rest is rolled up into an "Others" row; sorting by name or by value (text measures sort alphabetically, deterministically).
+* **Tooltips:** long text values in cells (e.g., large lists) are truncated with an ellipsis; the full text is shown on hover or tap on mobile — the table never stretches.
+* **Snapshots (📸):** capture the current cube result — rows and values of all numeric measures. Up to 20 snapshots are kept. Any two can be compared (⚖️): an "A / B / Δ / Δ %" table per measure with green/red highlighting of differences. This is the basis of what-if analysis: a snapshot of the working table = "as is", a snapshot of a copy with changed parameters = "what if" — the difference is visible at once.
+* **Chart (📈):** build diagrams right from the cube — columns or lines by rows or by columns, for any numeric measure. Negative values are drawn below the zero line in red, values are labeled directly on the chart; rendered with plain SVG, no libraries.
+* **Bars (📊):** each numeric cell shows a bar proportional to the column maximum. With an honest zero line: positives extend green to the right of zero, negatives extend red to the left — signs are readable at a glance. Works on top of the heatmap and in all totals.
+* **Extras:** transpose (rows ↔ columns), formulas on top of measures, sticky header and sticky column, a view of the generated SQL query.
+* **Export:** the result is saved as a table note and exported to Excel (structure and totals preserved) — a ready-made report in two taps.
+
+</details>
+
+<details>
+<summary>Example SQL: a sequence of queries for the cube (packing shortages, November 2026)</summary>
 
 ```sql
 -- 1. Receipts of finished products: all packers in one table
@@ -556,6 +659,51 @@ LEFT JOIN AGG_K ak ON f.Report = ak.Report AND fold(f.Component) = fold(ak.Compo
 
 SELECT * FROM OLAP_DEFICIT;
 ```
+
+</details>
+
+### 📅 Task Scheduler
+
+<details>
+<summary>Show</summary>
+
+**The Scheduler** is a calendar view for kanban tasks: every task with a due date lands on a specific day, so a working day is visible as a whole — what is planned, what is done, and what is overdue.
+
+* **Views:** day, week, month. In week and month views tasks are dragged between days (drag & drop) — rescheduling to "tomorrow" or "next week" takes a single motion.
+* **Recurrence:** recurring tasks (every day, weekdays Mon–Fri, weekly, monthly, yearly) automatically move to the next date when completed. Example: "Pay the invoice" monthly — done in February, an entry appears in March.
+* **Overdue:** tasks with a past date and an unclosed status are highlighted in a separate list — nothing gets lost.
+* **Ranges:** a task can span a period (start date — end date), such as a business trip or project phase; it is shown on each day of the range.
+* **Kanban sync:** marking "✅ Done" in the Scheduler changes the task status in the kanban and vice versa — the status is always the same in both views.
+* **Quick actions:** carry unfinished tasks over to tomorrow in a single tap; a task without a due date stays in the kanban and does not appear in the calendar.
+
+</details>
+
+### 📖 Glossary of Terms
+
+<details>
+<summary>Show</summary>
+
+* **SQL** (Structured Query Language) — the standard language for talking to databases: selecting, filtering, grouping, and joining tables. Example: `SELECT Name FROM Employees WHERE Experience > 5`.
+* **SQLite** — a compact embedded database: an entire DBMS in a single file, no separate server required. In Singularity it runs inside the browser (via the SQL.js library), so queries execute fully offline.
+* **CTE** (Common Table Expression) — a "temporary table" inside a query (`WITH x AS (...)`); it breaks a complex query into readable steps. The examples below use a whole chain of such steps (`CREATE TEMP TABLE`).
+* **JOIN** — combining two tables on a shared column. LEFT JOIN keeps all rows of the left table even when no match exists in the right one (gaps are filled with empty values).
+* **fold()** — a Singularity-specific function for case-insensitive text comparison, including Cyrillic (SQLite has no built-in equivalent).
+* **OLAP** (Online Analytical Processing) — multidimensional data analysis: rolling rows up into a matrix across dimensions and measures. In everyday terms — a "pivot table".
+* **Dimension** — the column data is grouped by (who, where, when). **Measure** — what is computed inside each cell (a number or a list). **Aggregation** — the way values are rolled up (sum, average, count, etc.).
+* **Drill-down** — moving from coarse grouping to detail: from "yearly total" to months, from months to individual rows.
+* **Slice** — a filter restricting the data (e.g., only "Done" status, only 2026).
+* **Cube snapshot** — a captured cube result (rows and measure values) at the moment of capture. Snapshots can be compared against each other, showing how the data has changed.
+* **What-if analysis** — "what if" scenario analysis: the data is copied, parameters are changed in the copy, and the difference in results is compared against the baseline (e.g., via cube snapshots).
+* **Kanban** — a task board with status columns ("To do", "In progress", "Done"); a visual work-management method.
+* **TRIZ** — Theory of Inventive Problem Solving (Genrich Altshuller); **ARIZ** — Algorithm for Inventive Problem Solving, its step-by-step methodology.
+* **CAD** (Computer-Aided Design) — computer-aided drafting systems (AutoCAD and similar). **DXF** — an interchange format for drawings; **SVG** — vector graphics (stays crisp at any zoom); **PNG** — a raster image.
+* **AutoLISP** — the scripting language of AutoCAD; in Singularity drawings can be described with a similar LISP-like code.
+* **PWA** (Progressive Web App) — a web application that installs on a device like a regular app and works offline.
+* **WebView** — an "embedded browser" inside a mobile or desktop application; APK/EXE builds run inside it.
+* **localStorage** — the browser's built-in storage: data stays on your device, not on a server.
+* **Node.js** — a runtime for JavaScript outside the browser; the `server.js` file starts the local sync server.
+* **Gantt chart** — horizontal bars on a time axis showing the duration and sequence of stages.
+* **JSON** — a universal text format for exchanging data, readable by both humans and programs.
 
 </details>
 
