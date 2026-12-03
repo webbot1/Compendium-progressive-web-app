@@ -361,12 +361,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
-### 🗄 Сборка Классик и синхронизация по сети
-
-<details>
-<summary>Показать</summary>
-
-В папке проекта также есть сборка Компендиум Классик (CompendiumClassic.html) - это версия для старого оборудования, работы в старых браузерах. Проверена в Palemoon, а также в Safari на iPad 4. Целевая поддержка от версии windows 98 (IE 6). Программа полностью оффлайн, даже если раз открыта с хостинга, потом работает с выключенным интернетом, какое-то время. Поддерживаются методы хранения localstorage (современные браузеры) и userdata (старые браузеры). Сохранение и загрузка работают как по современным json-алгоритмам, так и по-старому, посимвольно (это дольше, но работает в старых браузерах).
+### 🗄 Синхронизация по сети
 
 Файлы Compendium.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой".
 
@@ -707,12 +702,7 @@ SELECT * FROM OLAP_DEFICIT;
 
 </details>
 
-### 🗄 Classic Build & Network Sync
-
-<details>
-<summary>Show</summary>
-
-CompendiumClassic (CompendiumClassic.html) is a version designed for older hardware and legacy browsers. It has been tested in Pale Moon, as well as in Safari on an iPad 4. It supports environments as far back as Windows 98 (running IE 6). The program is entirely offline; once opened from a host, it can continue to function for some time even without an internet connection. It utilizes both `localStorage` (for modern browsers) and `userData` (for older browsers) for data storage. Saving and loading are supported via both modern JSON-based methods and a legacy, character-by-character approach—the latter is slower, but ensures compatibility with older browsers.
+### 🗄 Network Sync
 
 The files `Compendium.html` and `server.js` provide a version that supports deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages indicating that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes created on different devices will be added during synchronization, while deleted notes are marked with a "tombstone" icon.
 
