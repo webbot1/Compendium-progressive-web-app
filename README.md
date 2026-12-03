@@ -17,7 +17,7 @@
     - [6. Онлайн-аналитика OLAP (Куб)](#6-онлайн-аналитика-olap-куб)
   - [📅 Планировщик задач](#-планировщик-задач)
   - [📖 Словарь терминов](#-словарь-терминов)
-  - [🗄 Сборка Классик и синхронизация по сети](#-сборка-классик-и-синхронизация-по-сети)
+  - [🗄 Синхронизация по сети](#-синхронизация-по-сети)
 - **[English](#english)**
   - [🌐 Concept & Accessibility](#-concept--accessibility)
   - [🛠 Key Features](#-key-features)
@@ -29,7 +29,7 @@
     - [6. OLAP - Online Analytics (Cube)](#6-olap---online-analytics-cube)
   - [📅 Task Scheduler](#-task-scheduler)
   - [📖 Glossary of Terms](#-glossary-of-terms)
-  - [🗄 Classic Build & Network Sync](#-classic-build--network-sync)
+  - [🗄 Network Sync](#-network-sync)
 
 ---
 
