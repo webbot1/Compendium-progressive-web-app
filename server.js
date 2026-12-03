@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
-  Singularity Sync Server (Node.js, без зависимостей)
+  Compendium Sync Server (Node.js, без зависимостей)
   Запуск: node server.js
   Порт: PORT=8081 node server.js (по умолчанию 8080)
-  Раздаёт Singularity.html из той же папки и хранит базу в sync_db.json
+  Раздаёт HTML со свежайшим маркером сборки из той же папки (и favicon-192/512.png, sw.js), база в sync_db.json
 
   v4: добавлены шаблоны заметок:
    - POST /api/push принимает {notes, deleted, templates, tplDeleted}
@@ -23,7 +23,36 @@ var os = require("os");
 
 var PORT = parseInt(process.env.PORT || "8080", 10) || 8080;
 var DB_FILE = path.join(__dirname, "sync_db.json");
-var HTML_FILE = path.join(__dirname, "Singularity.html");
+
+// Выбор HTML-файла: среди кандидатов берём тот, что содержит самый свежий
+// маркер сборки (plannerNN), при равенстве — самый новый по времени изменения.
+// Так сервер всегда отдаёт актуальную версию, даже если файл называется по-старому.
+var HTML_FILE = (function () {
+  var candidates = ["Compendium.html", "Florilegium.html", "Singularity.html"];
+  var found = [];
+  for (var i = 0; i < candidates.length; i++) {
+    var p = path.join(__dirname, candidates[i]);
+    try {
+      if (!fs.existsSync(p)) continue;
+      var head = fs.readFileSync(p).slice(0, 4096).toString("utf8");
+      var mm = head.match(/planner(\d+)/);
+      found.push({ p: p, score: mm ? parseInt(mm[1], 10) : 0, mtime: fs.statSync(p).mtimeMs });
+    } catch (e) {}
+  }
+  if (found.length) {
+    found.sort(function (a, b) { return (b.score - a.score) || (b.mtime - a.mtime); });
+    return found[0].p;
+  }
+  return path.join(__dirname, "Singularity.html");
+})();
+
+// Статические файлы рядом с server.js (service worker и иконка)
+var STATIC_FILES = {
+  "/sw.js": { file: "sw.js", type: "application/javascript; charset=utf-8" },
+  "/favicon-192.png": { file: "favicon-192.png", type: "image/png" },
+  "/favicon-512.png": { file: "favicon-512.png", type: "image/png" },
+  "/apple-touch-icon.png": { file: "favicon-192.png", type: "image/png" }
+};
 
 // ---------- База ----------
 function loadDb() {
@@ -185,8 +214,8 @@ function serveHtml(req, res) {
       if (err) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
         res.end("<html><body style='font-family:sans-serif;padding:2em'>"
-          + "<h2>Singularity Sync Server</h2>"
-          + "<p>Сервер работает, но файл <b>Singularity.html</b> не найден рядом с server.js.</p>"
+          + "<h2>Compendium Sync Server</h2>"
+          + "<p>Сервер работает, но файл <b>Compendium.html</b> не найден рядом с server.js.</p>"
           + "<p>Положите приложение в ту же папку и перезапустите сервер.</p>"
           + "</body></html>");
         return;
@@ -340,6 +369,20 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
+  var staticDef = STATIC_FILES[url];
+  if (staticDef) {
+    fs.readFile(path.join(__dirname, staticDef.file), function (err, data) {
+      if (err) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("not found: " + staticDef.file);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": staticDef.type, "Cache-Control": "no-cache" });
+      res.end(data);
+    });
+    return;
+  }
+
   serveHtml(req, res);
 });
 
@@ -354,7 +397,7 @@ server.listen(PORT, "0.0.0.0", function () {
       }
     }
   } catch (e) {}
-  console.log("Singularity Sync Server v3 запущен");
+  console.log("Compendium Sync Server v3 запущен");
   console.log("  Локально:  http://localhost:" + PORT);
   nets.forEach(function (u) { console.log("  В сети:    " + u); });
   console.log("  База:      " + DB_FILE);

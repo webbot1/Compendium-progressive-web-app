@@ -1,9 +1,9 @@
-// Service Worker for Сингулярность
+// Service Worker for Компендиум
 // Стратегия: network-first — всегда пробуем свежую версию с хостинга,
 // кэш используется только при недоступности сети (офлайн).
 // Свежая версия, полученная с хостинга, автоматически закэшируется
 // и будет отдаваться офлайн, пока не выйдет новая.
-const CACHE_NAME = 'singularity-v2';
+const CACHE_NAME = 'compendium-v3';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(
