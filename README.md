@@ -1,4 +1,4 @@
-# 🌌 Сингулярность / Singularity
+# 🌌 Компендиум / Compendium
 
 ![Скриншот 1](Screenshot_2026-11-10-06-19-45-51_40deb401b9ffe8e1df2f1cc5ba480b12.jpg)
 
@@ -35,7 +35,7 @@
 
 ## Русский
 
-**Сингулярность** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему.
+**Компендиум** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему.
 
 ### 🌐 Концепция и Доступность
 
@@ -366,9 +366,9 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 <details>
 <summary>Показать</summary>
 
-В папке проекта также есть сборка Сингулярность Классик (SingularityClassic.html) - это версия для старого оборудования, работы в старых браузерах. Проверена в Palemoon, а также в Safari на iPad 4. Целевая поддержка от версии windows 98 (IE 6). Программа полностью оффлайн, даже если раз открыта с хостинга, потом работает с выключенным интернетом, какое-то время. Поддерживаются методы хранения localstorage (современные браузеры) и userdata (старые браузеры). Сохранение и загрузка работают как по современным json-алгоритмам, так и по-старому, посимвольно (это дольше, но работает в старых браузерах).
+В папке проекта также есть сборка Компендиум Классик (CompendiumClassic.html) - это версия для старого оборудования, работы в старых браузерах. Проверена в Palemoon, а также в Safari на iPad 4. Целевая поддержка от версии windows 98 (IE 6). Программа полностью оффлайн, даже если раз открыта с хостинга, потом работает с выключенным интернетом, какое-то время. Поддерживаются методы хранения localstorage (современные браузеры) и userdata (старые браузеры). Сохранение и загрузка работают как по современным json-алгоритмам, так и по-старому, посимвольно (это дольше, но работает в старых браузерах).
 
-Файлы Singularity.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой".
+Файлы Compendium.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой".
 
 </details>
 
@@ -377,7 +377,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 ## English
 
-**Singularity** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, and a CAD system.
+**Compendium** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, and a CAD system.
 
 ### 🌐 Concept & Accessibility
 
@@ -684,10 +684,10 @@ SELECT * FROM OLAP_DEFICIT;
 <summary>Show</summary>
 
 * **SQL** (Structured Query Language) — the standard language for talking to databases: selecting, filtering, grouping, and joining tables. Example: `SELECT Name FROM Employees WHERE Experience > 5`.
-* **SQLite** — a compact embedded database: an entire DBMS in a single file, no separate server required. In Singularity it runs inside the browser (via the SQL.js library), so queries execute fully offline.
+* **SQLite** — a compact embedded database: an entire DBMS in a single file, no separate server required. In Compendium it runs inside the browser (via the SQL.js library), so queries execute fully offline.
 * **CTE** (Common Table Expression) — a "temporary table" inside a query (`WITH x AS (...)`); it breaks a complex query into readable steps. The examples below use a whole chain of such steps (`CREATE TEMP TABLE`).
 * **JOIN** — combining two tables on a shared column. LEFT JOIN keeps all rows of the left table even when no match exists in the right one (gaps are filled with empty values).
-* **fold()** — a Singularity-specific function for case-insensitive text comparison, including Cyrillic (SQLite has no built-in equivalent).
+* **fold()** — a Compendium-specific function for case-insensitive text comparison, including Cyrillic (SQLite has no built-in equivalent).
 * **OLAP** (Online Analytical Processing) — multidimensional data analysis: rolling rows up into a matrix across dimensions and measures. In everyday terms — a "pivot table".
 * **Dimension** — the column data is grouped by (who, where, when). **Measure** — what is computed inside each cell (a number or a list). **Aggregation** — the way values are rolled up (sum, average, count, etc.).
 * **Drill-down** — moving from coarse grouping to detail: from "yearly total" to months, from months to individual rows.
@@ -697,7 +697,7 @@ SELECT * FROM OLAP_DEFICIT;
 * **Kanban** — a task board with status columns ("To do", "In progress", "Done"); a visual work-management method.
 * **TRIZ** — Theory of Inventive Problem Solving (Genrich Altshuller); **ARIZ** — Algorithm for Inventive Problem Solving, its step-by-step methodology.
 * **CAD** (Computer-Aided Design) — computer-aided drafting systems (AutoCAD and similar). **DXF** — an interchange format for drawings; **SVG** — vector graphics (stays crisp at any zoom); **PNG** — a raster image.
-* **AutoLISP** — the scripting language of AutoCAD; in Singularity drawings can be described with a similar LISP-like code.
+* **AutoLISP** — the scripting language of AutoCAD; in Compendium drawings can be described with a similar LISP-like code.
 * **PWA** (Progressive Web App) — a web application that installs on a device like a regular app and works offline.
 * **WebView** — an "embedded browser" inside a mobile or desktop application; APK/EXE builds run inside it.
 * **localStorage** — the browser's built-in storage: data stays on your device, not on a server.
@@ -712,8 +712,8 @@ SELECT * FROM OLAP_DEFICIT;
 <details>
 <summary>Show</summary>
 
-SingularityClassic (SingularityClassic.html) is a version designed for older hardware and legacy browsers. It has been tested in Pale Moon, as well as in Safari on an iPad 4. It supports environments as far back as Windows 98 (running IE 6). The program is entirely offline; once opened from a host, it can continue to function for some time even without an internet connection. It utilizes both `localStorage` (for modern browsers) and `userData` (for older browsers) for data storage. Saving and loading are supported via both modern JSON-based methods and a legacy, character-by-character approach—the latter is slower, but ensures compatibility with older browsers.
+CompendiumClassic (CompendiumClassic.html) is a version designed for older hardware and legacy browsers. It has been tested in Pale Moon, as well as in Safari on an iPad 4. It supports environments as far back as Windows 98 (running IE 6). The program is entirely offline; once opened from a host, it can continue to function for some time even without an internet connection. It utilizes both `localStorage` (for modern browsers) and `userData` (for older browsers) for data storage. Saving and loading are supported via both modern JSON-based methods and a legacy, character-by-character approach—the latter is slower, but ensures compatibility with older browsers.
 
-The files `Singularity.html` and `server.js` provide a version that supports deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages indicating that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes created on different devices will be added during synchronization, while deleted notes are marked with a "tombstone" icon.
+The files `Compendium.html` and `server.js` provide a version that supports deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages indicating that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes created on different devices will be added during synchronization, while deleted notes are marked with a "tombstone" icon.
 
 </details>
