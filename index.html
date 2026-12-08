@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner52 -->
+<!-- Compendium build: planner52b -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1165,11 +1165,12 @@ function stripLinks(text) {
 function searchNotes(query) {
   var q = query.trim();
   if (!q) return null;
-  var regex;
-  try { regex = new RegExp(q, 'i'); }
-  catch(e) { regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); }
-  return notes.filter(function(n) {
-    if (n.service) return false;
+  var words = q.split(/\s+/).filter(Boolean);
+  var regexes = words.map(function(w) {
+    var s = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(s, 'i');
+  });
+  function matchesWord(n, regex) {
     if (regex.test(n.title || '')) return true;
     if (regex.test((n.tags||[]).join(' '))) return true;
     if (n.isTableNote) {
@@ -1193,6 +1194,13 @@ function searchNotes(query) {
       }
     }
     return false;
+  }
+  return notes.filter(function(n) {
+    if (n.service) return false;
+    for (var k = 0; k < regexes.length; k++) {
+      if (!matchesWord(n, regexes[k])) return false;
+    }
+    return true;
   });
 }
 
@@ -1209,8 +1217,11 @@ function renderSidebar() {
     });
   }
   if (search.trim()) {
-    var titleResults = searchNotes(search);
-    if (titleResults) filtered = titleResults;
+    var searchResults = searchNotes(search);
+    if (searchResults) {
+      var foundSet = new Set(searchResults);
+      filtered = filtered.filter(function(n) { return foundSet.has(n); });
+    }
   }
   filtered.sort(function(a,b) { return (b.updated||0) - (a.updated||0); });
   filtered.forEach(function(n) {
