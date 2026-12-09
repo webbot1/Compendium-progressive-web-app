@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner52h -->
+<!-- Compendium build: planner52j -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -10881,16 +10881,17 @@ reg('HATCH',['H','ШТРИХ'],{ hint:'HATCH — штриховка по зам�
             });
           }
           findClosedLoops(segs).forEach(function(L){ regs.push(L); nn++; });
+          var holeCands=[];
           if(sel.length){
             S.ents.forEach(function(en){
               if(sel.indexOf(en)>=0||!visEnt(en)) return;
-              if(en.t==='c') regs.push(circleLoopPts(en.c0,en.r));
-              else if(en.t==='p'&&en.closed&&en.pts.length>2) regs.push(polyLoopPts(en));
+              if(en.t==='c') holeCands.push(circleLoopPts(en.c0,en.r));
+              else if(en.t==='p'&&en.closed&&en.pts.length>2) holeCands.push(polyLoopPts(en));
             });
             if(S.ents.length<3000){
-              var allSegs=[];
-              S.ents.forEach(function(en){ if(visEnt(en)&&(en.t==='l'||en.t==='a')) allSegs=allSegs.concat(entSegs(en)); });
-              findClosedLoops(allSegs).forEach(function(L){ regs.push(L); nn++; });
+              var othSegs=[];
+              S.ents.forEach(function(en){ if(sel.indexOf(en)<0&&visEnt(en)&&(en.t==='l'||en.t==='a')) othSegs=othSegs.concat(entSegs(en)); });
+              findClosedLoops(othSegs).forEach(function(L){ holeCands.push(L); });
             }
           }
           function loopArea(g){ var s=0; for(var i=0,j=g.length-1;i<g.length;j=i++) s+=(g[j][0]+g[i][0])*(g[j][1]-g[i][1]); return Math.abs(s)/2; }
@@ -10938,6 +10939,11 @@ reg('HATCH',['H','ШТРИХ'],{ hint:'HATCH — штриховка по зам�
                 if(inner.length){ inner.forEach(function(L){ holesOut.push(L); have[lsig(L)]=1; }); return true; }
                 return false;
               });
+            });
+            holeCands.forEach(function(hc){
+              if(hc.length<3) return;
+              var sg=lsig(hc); if(have[sg]) return;
+              for(var k=0;k<regsOut.length;k++){ if(loopInLoop(hc,regsOut[k])){ holesOut.push(hc); have[sg]=1; break; } }
             });
           }
           if(!regsOut.length){ msg('Нет замкнутых контуров (нужны линии, дуги, полилинии или окружности)'); return 'wait'; }
@@ -12426,6 +12432,8 @@ var CSS = [
   '.pl-daycol.sel .pl-wdhead{color:var(--accent);}',
   '.pl-wdlist{display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:40px;flex:1;}',
   '.pl-daybig{flex:1;min-width:320px;max-width:640px;background:var(--mac-panel);border:1px solid var(--border);border-radius:var(--radius);padding:12px;overflow-y:auto;}',
+  /* вид День: единственная карточка растягивается на всю ширину и высоту */
+  '.pl-daybig:only-child{max-width:none;align-self:stretch;}',
   /* DnD */
   '.pl-grip{cursor:grab;color:var(--text-secondary);padding:0 3px;flex-shrink:0;font-size:13px;touch-action:none;user-select:none;-webkit-user-select:none;}',
   '.pl-grip:active{cursor:grabbing;color:var(--accent);}',
