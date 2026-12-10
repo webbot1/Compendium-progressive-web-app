@@ -145,16 +145,18 @@ a { text-decoration: none; color: var(--accent); }
 .tl-yellow { background: #febc2e; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.2); }
 .tl-green { background: #28c840; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.2); }
 .mac-titlebar-title {
-  flex: 1;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   text-align: center;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin: 0 auto;
   pointer-events: none;
   letter-spacing: -0.2px;
 }
-.mac-titlebar-spacer { width: 52px; flex-shrink: 0; }
+.mac-titlebar-spacer { display: none; }
 
 /* ===== Sidebar (macOS vibrancy) ===== */
 #sidebar {
@@ -416,6 +418,8 @@ a { text-decoration: none; color: var(--accent); }
 .theme-dot.active { border-color: var(--accent); }
 #theme-toggle { margin-left: auto; font-size: 16px; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--mac-panel); cursor: pointer; line-height: 1; }
 #theme-toggle:hover { border-color: var(--accent); }
+#device-mode-toggle { font-size: 13px; padding: 3px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--mac-panel); cursor: pointer; line-height: 1.2; flex-shrink: 0; margin-left: auto; margin-right: 0; }
+#device-mode-toggle:hover { border-color: var(--accent); }
 #mode-toggle { margin-left: 4px; font-size: 16px; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--mac-panel); cursor: pointer; line-height: 1; }
 #mode-toggle:hover { border-color: var(--accent); }
 
@@ -673,6 +677,42 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 
 /* Логотип-книга в шапке (как favicon) */
 .brand-ico{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:7px;border-radius:4px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20192%20192%22%3E%3Crect%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2243%22%20fill%3D%22%232d6a4f%22%2F%3E%3Cpath%20d%3D%22M96%2058v84%22%20stroke%3D%22%23245c42%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M16%2052l72%2012v76L16%20128z%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M176%2052l-72%2012v76l72-12z%22%20fill%3D%22%23ffffff%22%2F%3E%3Cg%20stroke%3D%22%232d6a4f%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M30%2076l44%208%22%2F%3E%3Cpath%20d%3D%22M30%2096l44%208%22%2F%3E%3Cpath%20d%3D%22M30%20116l44%208%22%2F%3E%3Cpath%20d%3D%22M162%2076l-44%208%22%2F%3E%3Cpath%20d%3D%22M162%2096l-44%208%22%2F%3E%3Cpath%20d%3D%22M162%20116l-44%208%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat;}
+
+/* ===== Мобильная адаптация напоминаний и общий UI ===== */
+@media (max-width: 768px) {
+  /* модалка напоминаний — bottom sheet, прижата к низу */
+  #rem-modal { align-items: flex-end; }
+  #rem-modal > div { width: 100% !important; max-width: none !important; max-height: 88vh !important; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) !important; border-radius: 14px 14px 0 0; }
+  #rem-modal > div > h3 { font-size: 17px !important; margin: 0 0 10px !important; }
+  /* поля: 16px (без авто-зума на iOS), крупные, на всю ширину */
+  #rem-text, #rem-note-search, #rem-dt { font-size: 16px !important; padding: 10px 12px !important; width: 100%; box-sizing: border-box; }
+  #rem-kind { font-size: 15px !important; padding: 10px !important; min-width: 0 !important; flex: 1 1 100%; width: 100%; box-sizing: border-box; }
+  #rem-time { font-size: 15px !important; padding: 10px !important; }
+  #rem-n { font-size: 15px !important; padding: 10px 8px !important; width: 92px !important; }
+  /* список поиска заметок — компактное окно со своим скроллом, модалку не растягивает */
+  #rem-note-list { max-height: 200px !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+  #rem-note-list > div { padding: 12px !important; font-size: 15px !important; }
+  /* строки напоминаний просторнее, кнопки — крупные зоны нажатия */
+  #rem-list > div { padding: 10px 12px !important; }
+  #rem-list .rem-edit, #rem-list .rem-del { min-width: 40px; min-height: 34px; padding: 5px 10px; font-size: 14px; }
+  /* кнопки формы — на всю ширину, удобно большим пальцем */
+  #rem-modal .btn-primary, #rem-modal .btn-secondary { min-height: 44px; padding: 10px 16px; font-size: 14px; }
+  #rem-del-btn, #rem-cancel-btn, #rem-save-btn { flex: 1 1 120px; }
+  /* сворачиваемый список напоминаний */
+  #rem-list-sum { font-size: 13px; padding: 9px 0; }
+  #rem-list-sum:hover { color: var(--accent); }
+  /* тосты напоминаний — снизу, на всю ширину */
+  #rem-toast-wrap { top: auto !important; right: 8px !important; left: 8px !important; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: none !important; }
+  #rem-toast-wrap .rem-toast.rem-out { transform: translateY(8px); }
+  #rem-toast-wrap .rt-actions button, #rem-toast-wrap .rt-snooze button { min-height: 38px; padding: 7px 12px; font-size: 13px; }
+  /* общий UI: зоны нажатия и защита от зума */
+  #menu-toggle { min-width: 44px; min-height: 44px; }
+  .toolbar-btn { min-height: 40px; }
+  .note-item { padding: 10px 12px; }
+  #sidebar-search { font-size: 16px; padding-top: 10px; padding-bottom: 10px; }
+  .tag-chip { padding: 6px 12px; font-size: 13px; }
+  #new-note-btn, #new-table-btn { padding: 11px; font-size: 14px; }
+}
 </style>
 <link rel="manifest" href="data:application/json;base64,eyJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAibmFtZSI6ICLQmtC+0LzQv9C10L3QtNC40YPQvCIsICJzaG9ydF9uYW1lIjogItCa0L7QvNC/0LXQvdC00LjRg9C8IiwgInN0YXJ0X3VybCI6ICIuLyIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmNWY1ZjciLCAidGhlbWVfY29sb3IiOiAiIzJkNmE0ZiIsICJpY29ucyI6IFt7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogImFueSJ9LCB7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogIm1hc2thYmxlIn0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAiYW55In0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAibWFza2FibGUifV19" />
 <meta name="theme-color" content="#2d6a4f">
@@ -680,6 +720,142 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 <link rel="apple-touch-icon" href="favicon-192.png">
 </head>
 <body>
+<script>
+// ===================== Режим интерфейса: мобильный / ПК =====================
+var deviceMode = (function(){ try { return localStorage.getItem('device-mode') || 'auto'; } catch(e){ return 'auto'; } })();
+var devMobRules = [], devPcRules = [];
+var devForcedStyle = null;
+var devRuleCache = new WeakMap();
+var devApplying = false;
+var devPendingApply = null;
+var devLastMobile = null;
+
+function isMobileUI() {
+  if (deviceMode === 'mobile') return true;
+  if (deviceMode === 'pc') return false;
+  return window.innerWidth <= 768;
+}
+function devCollectRules() {
+  devMobRules = []; devPcRules = [];
+  function walk(list) {
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || r.type !== 4) continue;
+      var m = (devRuleInfo(r) && devRuleInfo(r).orig) || '';
+      if (/max-width:\s*(640|768|1100)px/i.test(m)) devMobRules.push(r);
+      else if (/min-width:\s*769px/i.test(m)) devPcRules.push(r);
+      if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+    }
+  }
+  for (var s = 0; s < document.styleSheets.length; s++) {
+    try { walk(document.styleSheets[s].cssRules); } catch(e) {}
+  }
+}
+function devRuleInfo(r) {
+  var info = devRuleCache.get(r);
+  if (!info) {
+    var inner = '';
+    try { inner = Array.prototype.map.call(r.cssRules, function(c){ return c.cssText; }).join('\n'); } catch(e) {}
+    info = { orig: (r.media && r.media.mediaText) || '', css: inner };
+    devRuleCache.set(r, info);
+  }
+  return info;
+}
+function applyDeviceMode() {
+  devApplying = true;
+  setTimeout(function(){ devApplying = false; }, 0);
+  if (devForcedStyle && devForcedStyle.parentNode) devForcedStyle.parentNode.removeChild(devForcedStyle);
+  devForcedStyle = null;
+  devCollectRules();
+  var mobCSS = [];
+  devMobRules.forEach(function(r) {
+    var info = devRuleInfo(r);
+    r.media.mediaText = (deviceMode === 'pc') ? 'not all' : info.orig;
+    if (deviceMode === 'mobile' && info.css) mobCSS.push(info.css);
+  });
+  devPcRules.forEach(function(r) {
+    var info = devRuleInfo(r);
+    r.media.mediaText = (deviceMode === 'mobile') ? 'not all' : info.orig;
+  });
+  if (deviceMode === 'mobile' && mobCSS.length) {
+    devForcedStyle = document.createElement('style');
+    devForcedStyle.id = 'device-mode-css';
+    devForcedStyle.textContent = mobCSS.join('\n');
+    document.head.appendChild(devForcedStyle);
+  }
+  var vp = document.querySelector('meta[name="viewport"]');
+  if (vp) vp.setAttribute('content', deviceMode === 'pc' ? 'width=1024, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+  document.documentElement.setAttribute('data-device-mode', deviceMode);
+  if (deviceMode === 'pc') {
+    var sb = document.getElementById('sidebar');
+    var ov = document.getElementById('sidebar-overlay');
+    if (sb) sb.classList.remove('open');
+    if (ov) ov.classList.remove('show');
+  }
+  updateDeviceModeBtn();
+  var mNow = isMobileUI();
+  if (devLastMobile === null) { devLastMobile = mNow; }
+  else if (devLastMobile !== mNow) {
+    devLastMobile = mNow;
+    try {
+      if (typeof renderSidebar === 'function') renderSidebar();
+      if (typeof switchView === 'function' && typeof currentView !== 'undefined' && currentView) switchView(currentView);
+      if (typeof currentView !== 'undefined' && currentView === 'editor' && typeof currentNote !== 'undefined' && currentNote) {
+        if (currentNote.isTableNote && typeof renderTableNoteEditor === 'function') renderTableNoteEditor();
+        else if (typeof renderBlocks === 'function') renderBlocks();
+      }
+    } catch (eRr) {}
+    if (devPendingApply) clearTimeout(devPendingApply);
+    devPendingApply = setTimeout(function(){ devPendingApply = null; applyDeviceMode(); }, 60);
+  }
+  if (typeof setAppHeight === 'function') setAppHeight();
+}
+function updateDeviceModeBtn() {
+  var btns = document.querySelectorAll ? document.querySelectorAll('#device-mode-toggle') : [];
+  if (!btns.length) return;
+  for (var i = 0; i < btns.length; i++) {
+    var btn = btns[i];
+    if (deviceMode === 'pc') { btn.textContent = '🖥️'; btn.title = 'Режим интерфейса: ПК. Нажмите — мобильный режим'; }
+    else if (deviceMode === 'mobile') { btn.textContent = '📱'; btn.title = 'Режим интерфейса: Мобильный. Нажмите — авто'; }
+    else { btn.textContent = '🔄'; btn.title = 'Режим интерфейса: Авто (по ширине окна). Нажмите — режим ПК'; }
+  }
+}
+function cycleDeviceMode() {
+  deviceMode = deviceMode === 'auto' ? 'pc' : (deviceMode === 'pc' ? 'mobile' : 'auto');
+  try { localStorage.setItem('device-mode', deviceMode); } catch(e) {}
+  applyDeviceMode();
+}
+function devWireBtn() {
+  var btns = document.querySelectorAll ? document.querySelectorAll('#device-mode-toggle') : [];
+  for (var i = 0; i < btns.length; i++) {
+    if (!btns[i].__devWired) { btns[i].__devWired = true; btns[i].onclick = function() { cycleDeviceMode(); }; }
+  }
+  updateDeviceModeBtn();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', devWireBtn);
+else devWireBtn();
+(function(){
+  if (!('MutationObserver' in window)) return;
+  var mo = new MutationObserver(function(muts) {
+    if (devApplying) return;
+    var need = false;
+    for (var i = 0; i < muts.length && !need; i++) {
+      var nodes = muts[i].addedNodes;
+      if (!nodes || !nodes.length) continue;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === 'STYLE' || (n.querySelector && n.querySelector('style'))) { need = true; break; }
+      }
+    }
+    if (!need) return;
+    if (devPendingApply) clearTimeout(devPendingApply);
+    devPendingApply = setTimeout(function(){ devPendingApply = null; applyDeviceMode(); }, 150);
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+try { applyDeviceMode(); } catch(e) {}
+</script>
 <div id="app">
 
   <div class="mac-titlebar">
@@ -689,7 +865,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
       <div class="traffic-light tl-green" onclick="document.documentElement.requestFullscreen()"></div>
     </div>
     <div class="mac-titlebar-title"><span class="brand-ico"></span>Компендиум</div>
-    <div class="mac-titlebar-spacer"></div>
+    <button id="device-mode-toggle" class="device-mode-btn" onclick="cycleDeviceMode()" title="Режим интерфейса: авто">🔄</button>
   </div>
 
     <div style="display:flex;flex:1;min-height:0;overflow:hidden;">
@@ -699,6 +875,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
         <button id="export-btn">Экспорт</button>
         <button id="import-btn">Импорт</button>
         <button id="import-excel-btn">📥 Excel</button>
+        <button id="remind-btn">🔔 Напоминания</button>
         <input type="file" id="import-file" accept=".json" style="display:none">
         <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none">
       </div>
@@ -723,7 +900,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
   var arrow=document.getElementById('sync-arrow');
   if(!body||!head||!arrow) return;
   var collapsed=localStorage.getItem('sync:collapsed');
-  if(collapsed===null) collapsed=(window.innerWidth<=768)?'1':'0';
+  if(collapsed===null) collapsed=(isMobileUI())?'1':'0';
   function apply(){var c=collapsed==='1';body.style.display=c?'none':'block';arrow.textContent=c?'\u25B8':'\u25BE';}
   head.addEventListener('click',function(){collapsed=collapsed==='1'?'0':'1';localStorage.setItem('sync:collapsed',collapsed);apply();});
   apply();
@@ -1229,7 +1406,7 @@ function renderSidebar() {
     el.className = 'note-item' + (currentNote && currentNote.id === n.id ? ' active' : '');
     var icon = n.isTableNote ? '⊞ ' : '';
     el.textContent = icon + (n.title || 'Без названия');
-    el.onclick = function() { openNote(n.id); if (window.innerWidth <= 768) closeSidebar(); };
+    el.onclick = function() { openNote(n.id); if (isMobileUI()) closeSidebar(); };
     container.appendChild(el);
   });
   renderTagList();
@@ -1321,7 +1498,7 @@ function renderNotesModalList() {
     d.style.cssText = 'font-size:11px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     el.appendChild(t);
     el.appendChild(d);
-    el.onclick = function() { notesModalClose(); openNote(n.id); if (window.innerWidth <= 768) closeSidebar(); };
+    el.onclick = function() { notesModalClose(); openNote(n.id); if (isMobileUI()) closeSidebar(); };
     box.appendChild(el);
   });
 }
@@ -3148,7 +3325,7 @@ function tblCtxMenuOpen(anchor, items) {
   document.body.appendChild(menu);
   var r = anchor.getBoundingClientRect();
   var mw = menu.offsetWidth, mh = menu.offsetHeight;
-  var isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+  var isMobile = isMobileUI();
   if (!isMobile) { var left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)); menu.style.left = left + 'px'; }
   // top задаётся всегда: у position:fixed без top меню уезжает за низ экрана
   var top = r.bottom + 4;
@@ -3503,7 +3680,7 @@ function tblFilterMenuOpen(btn, ci, n, fst) {
   document.body.appendChild(menu);
   var r = btn.getBoundingClientRect();
   var mw = menu.offsetWidth, mh = menu.offsetHeight;
-  var isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+  var isMobile = isMobileUI();
   if (!isMobile) {
     var left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8));
     menu.style.left = left + 'px';
@@ -3595,7 +3772,7 @@ function switchView(view) {
   document.getElementById('btn-export-word').style.display = isTextNote ? '' : 'none';
   document.getElementById('btn-export-txt').style.display = isTextNote ? '' : 'none';
 
-  if (view === 'editor') { mc.style.maxWidth = (window.innerWidth <= 768) ? '720px' : 'none'; mc.style.padding = '0 24px 24px'; }
+  if (view === 'editor') { mc.style.maxWidth = (isMobileUI() ? '720px' : 'none'); mc.style.padding = '0 24px 24px'; }
   else if (view === 'sql') { mc.style.maxWidth = 'none'; mc.style.padding = '0'; initSqlView(); }
   else { mc.style.maxWidth = 'none'; mc.style.padding = '0'; }
   if (view === 'graph') requestAnimationFrame(renderGraph);
@@ -6884,7 +7061,7 @@ function openTplPicker(kind) {
   if (!list.length) {
     document.getElementById('tpl-modal').classList.remove('show');
     if (kind === 'table') createTableNote(); else createNote();
-    if (window.innerWidth <= 768) closeSidebar();
+    if (isMobileUI()) closeSidebar();
     return;
   }
   list.forEach(function(t) {
@@ -6926,7 +7103,7 @@ function applyTemplate(t) {
 function tplEmpty() {
   closeTplPicker();
   if (tplPendingKind === 'table') createTableNote(); else createNote();
-  if (window.innerWidth <= 768) closeSidebar();
+  if (isMobileUI()) closeSidebar();
 }
 async function createNoteFromTemplate(t) {
   var note = { id: uid(), title: t.name || 'Без названия', blocks: tplDeepCopy(t.data && t.data.blocks ? t.data.blocks : [{type:'text',text:''}]), tags: [], status: '', created: Date.now(), updated: Date.now() };
@@ -6936,7 +7113,7 @@ async function createNoteFromTemplate(t) {
   await dbPut(note);
   openNote(note.id);
   renderSidebar();
-  if (window.innerWidth <= 768) closeSidebar();
+  if (isMobileUI()) closeSidebar();
   return note;
 }
 async function createTableNoteFromTemplate(t) {
@@ -6948,7 +7125,7 @@ async function createTableNoteFromTemplate(t) {
   await dbPut(note);
   openNote(note.id);
   renderSidebar();
-  if (window.innerWidth <= 768) closeSidebar();
+  if (isMobileUI()) closeSidebar();
   return note;
 }
 function saveCurrentAsTemplate() {
@@ -6983,7 +7160,7 @@ function confirmSaveTemplate() {
 function setupEvents() {
   document.getElementById('new-note-btn').onclick = function() { openTplPicker('note'); };
   document.getElementById('new-table-btn').onclick = function() { openTplPicker('table'); };
-  document.getElementById('olap-btn').onclick = function() { openOlapPanel(); if (window.innerWidth <= 768) closeSidebar(); };
+  document.getElementById('olap-btn').onclick = function() { openOlapPanel(); if (isMobileUI()) closeSidebar(); };
   document.getElementById('btn-dup').onclick = duplicateNote;
   document.getElementById('btn-delete').onclick = deleteNote;
   document.getElementById('btn-save-tpl').onclick = saveCurrentAsTemplate;
@@ -12035,7 +12212,7 @@ function CADshow(){
   loadDraft(false);
   syncTg();
   if(!S.raf){ S.raf=true; requestAnimationFrame(loop); }
-  setTimeout(function(){ if(cmdIn&&window.matchMedia('(min-width:641px)').matches) cmdIn.focus(); },60);
+  setTimeout(function(){ if(cmdIn&&!isMobileUI()) cmdIn.focus(); },60);
 }
 window.CADshow=CADshow;
 })();
@@ -12887,5 +13064,395 @@ if (repInp) {
 }
 })();
 </script>
+
+<script>
+/* ===================== Напоминания (по дням / суткам / часам) ===================== */
+(function(){
+'use strict';
+var RKEY = 'reminders_v1';
+var rem = [];
+try { rem = JSON.parse(localStorage.getItem(RKEY) || '[]') || []; } catch (eR0) { rem = []; }
+if (!rem.length) rem = [];
+function save() { try { localStorage.setItem(RKEY, JSON.stringify(rem)); } catch (eR1) {} }
+function esc(s) { try { return window.escapeHtml ? window.escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[<>&]/g, function(c){ return c === '<' ? '&lt;' : (c === '>' ? '&gt;' : '&amp;'); }); } catch (eR2) { return ''; } }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function fmtDT(ts) { var d = new Date(ts); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function fmtLeft(ts) {
+  var ms = ts - Date.now(); if (ms <= 0) return 'сейчас';
+  var m = Math.round(ms / 60000); if (m < 1) return 'сейчас';
+  if (m < 60) return 'через ' + m + ' мин';
+  var h = Math.floor(m / 60); m -= h * 60;
+  if (h < 48) return 'через ' + h + ' ч' + (m ? ' ' + m + ' мин' : '');
+  return 'через ' + Math.round(h / 24) + ' дн';
+}
+function noteTitle(id) {
+  if (!id) return '';
+  try { if (typeof notes !== 'undefined') { for (var i = 0; i < notes.length; i++) if (notes[i].id === id) return notes[i].title || 'Без названия'; } } catch (eN0) {}
+  return '';
+}
+function openRemNote(id) {
+  try {
+    if (!id || typeof openNote !== 'function') return;
+    var ok = false;
+    if (typeof notes !== 'undefined') { for (var i = 0; i < notes.length; i++) if (notes[i].id === id) { ok = true; break; } }
+    if (ok) { openNote(id); if (typeof switchView === 'function') switchView('editor'); }
+  } catch (eN1) {}
+}
+function nextFrom(kind, dtVal, timeVal, n) {
+  var now = Date.now(), t, d, p;
+  if (kind === 'once') { t = new Date(dtVal || '').getTime(); return isNaN(t) ? null : t; }
+  if (kind === 'daily') {
+    p = (timeVal || '09:00').split(':'); d = new Date();
+    d.setHours(parseInt(p[0], 10) || 0, parseInt(p[1], 10) || 0, 0, 0);
+    t = d.getTime(); while (t <= now + 5000) t += 86400000; return t;
+  }
+  t = new Date(dtVal || '').getTime(); if (isNaN(t)) t = now;
+  var step = kind === 'ndays' ? (n || 1) * 86400000 : (n || 1) * 3600000;
+  while (t <= now) t += step; return t;
+}
+function desc(r) {
+  if (r.kind === 'daily') return 'по дням, в ' + (r.time || '09:00');
+  if (r.kind === 'ndays') return 'каждые ' + (r.n || 1) + ' сут., старт ' + fmtDT(r.startAt || r.nextAt);
+  if (r.kind === 'nhours') return 'каждые ' + (r.n || 1) + ' ч., старт ' + fmtDT(r.startAt || r.nextAt);
+  return 'разово, в ' + fmtDT(r.nextAt);
+}
+var actx = null;
+function beep() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    actx = actx || new AC();
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination); o.frequency.value = 880; g.gain.value = 0.05;
+    o.start(); o.stop(actx.currentTime + 0.12);
+    var o2 = actx.createOscillator(), g2 = actx.createGain();
+    o2.connect(g2); g2.connect(actx.destination); o2.frequency.value = 660; g2.gain.value = 0.04;
+    o2.start(actx.currentTime + 0.18); o2.stop(actx.currentTime + 0.32);
+  } catch (eB0) {}
+}
+/* ---- тосты ---- */
+var wrap = null;
+function ensureWrap() { if (!wrap || !wrap.parentNode) { wrap = document.createElement('div'); wrap.id = 'rem-toast-wrap'; document.body.appendChild(wrap); } }
+function showToast(r) {
+  ensureWrap();
+  var el = document.createElement('div'); el.className = 'rem-toast';
+  var nt = noteTitle(r.noteId);
+  el.innerHTML = '<div class="rt-title">⏰ ' + esc(r.text || 'Напоминание') + '</div>'
+    + (nt ? '<div class="rt-sub">заметка: ' + esc(nt) + '</div>' : '')
+    + (r.kind !== 'once' ? '<div class="rt-sub">' + esc(desc(r)) + '</div>' : '')
+    + '<div class="rt-actions">' + (r.noteId && nt ? '<button class="rt-open">Открыть заметку</button>' : '') + '<button class="rt-close">OK</button></div>'
+    + '<div class="rt-snooze"><span class="rt-sl">Напомнить позже:</span>'
+    + '<button class="rt-snooze-btn" data-min="5">5 мин</button>'
+    + '<button class="rt-snooze-btn" data-min="10">10 мин</button>'
+    + '<button class="rt-snooze-btn" data-min="15">15 мин</button>'
+    + '<button class="rt-snooze-btn" data-min="30">30 мин</button>'
+    + '<button class="rt-snooze-btn" data-min="60">1 ч</button></div>';
+  wrap.appendChild(el);
+  el.querySelector('.rt-close').onclick = function() { el.remove(); };
+  var sbs = el.querySelectorAll('.rt-snooze-btn');
+  for (var si = 0; si < sbs.length; si++) sbs[si].onclick = function() { snooze(r, parseInt(this.getAttribute('data-min'), 10) || 5); el.remove(); };
+  var ob = el.querySelector('.rt-open');
+  if (ob) ob.onclick = function() { openRemNote(r.noteId); el.remove(); };
+  setTimeout(function() { if (el.parentNode) { el.classList.add('rem-out'); setTimeout(function() { el.remove(); }, 400); } }, 60000);
+}
+function snooze(r, minutes) {
+  var t = Date.now() + Math.max(1, minutes) * 60000;
+  var s = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    text: r.text || 'Напоминание', kind: 'once', n: 1, time: r.time || '09:00',
+    noteId: r.noteId || '', startAt: t, nextAt: t };
+  rem.push(s); save(); updateBadge();
+}
+function fire(r) {
+  var nt = noteTitle(r.noteId);
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      var n = new Notification('⏰ ' + (r.text || 'Напоминание'), { body: nt ? ('заметка: ' + nt) : 'Наступило время напоминания' });
+      n.onclick = function() { try { window.focus(); if (r.noteId) openRemNote(r.noteId); } catch (eF1) {} };
+    }
+  } catch (eF0) {}
+  showToast(r);
+  beep();
+}
+function advance(r) {
+  var step = r.kind === 'ndays' ? (r.n || 1) * 86400000 : (r.n || 1) * 3600000;
+  var t = r.nextAt + step;
+  while (t <= Date.now()) t += step;
+  r.nextAt = t;
+}
+function tick() {
+  var now = Date.now(), changed = false, fired = [];
+  for (var i = rem.length - 1; i >= 0; i--) {
+    var r = rem[i];
+    if (!r.nextAt) continue;
+    if (r.nextAt <= now) {
+      fired.push(r);
+      if (r.kind === 'once') { rem.splice(i, 1); changed = true; }
+      else { advance(r); changed = true; }
+    }
+  }
+  if (changed) save();
+  if (fired.length) for (var j = 0; j < fired.length; j++) fire(fired[j]);
+  updateBadge();
+}
+/* ---- модалка ---- */
+var modal = null;
+function ensureModal() {
+  if (modal) return;
+  modal = document.createElement('div');
+  modal.className = 'modal-overlay'; modal.id = 'rem-modal';
+  modal.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:480px;max-width:92%;max-height:84vh;overflow-y:auto;box-shadow:var(--shadow-lg);font-size:14px;">'
+    + '<h3 style="margin:0 0 10px;">🔔 Напоминания</h3>'
+    + '<div id="rem-ntperm" style="margin-bottom:8px;display:none;"><button id="rem-ntperm-btn" class="btn-secondary">🔔 Разрешить системные уведомления</button></div>'
+    + '<details id="rem-list-details" open style="margin-bottom:10px;"><summary id="rem-list-sum" style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text-secondary);padding:8px 0;user-select:none;-webkit-user-select:none;box-sizing:border-box;">Активные напоминания</summary><div id="rem-list" style="margin-top:4px;max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div></details>'
+    + '<div style="border-top:1px solid var(--border-light);padding-top:10px;">'
+    + '<input id="rem-text" type="text" placeholder="Что напомнить?" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;margin-bottom:8px;">'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">'
+    + '<select id="rem-kind" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;flex:1;min-width:150px;">'
+    + '<option value="once">Один раз (дата и время)</option>'
+    + '<option value="daily">По дням — каждый день в…</option>'
+    + '<option value="ndays">По суткам — каждые N суток</option>'
+    + '<option value="nhours">По часам — каждые N часов</option>'
+    + '</select>'
+    + '<input id="rem-time" type="time" value="09:00" style="display:none;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;">'
+    + '<input id="rem-n" type="number" min="1" value="1" title="Интервал" style="display:none;width:70px;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;">'
+    + '<span id="rem-n-lbl" style="font-size:12px;color:var(--text-secondary);display:none;"></span>'
+    + '</div>'
+    + '<div id="rem-dt-wrap" style="margin-bottom:8px;"><input id="rem-dt" type="datetime-local" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;"></div>'
+    + '<div id="rem-note-wrap" style="margin-bottom:8px;"><label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px;">Привязать к заметке (необязательно):</label>'
+    + '<input id="rem-note-search" type="text" placeholder="🔍 Поиск заметки…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;margin-bottom:6px;">'
+    + '<div id="rem-note-list" style="max-height:180px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);"></div>'
+    + '<select id="rem-note" style="display:none;"></select></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">'
+    + '<button id="rem-del-btn" class="btn-secondary" style="display:none;margin-right:auto;color:var(--danger);">Удалить</button>'
+    + '<button id="rem-cancel-btn" class="btn-secondary">Отмена</button>'
+    + '<button id="rem-save-btn" class="btn-primary">Сохранить</button>'
+    + '</div>'
+    + '</div></div>';
+  document.body.appendChild(modal);
+  modal.addEventListener('click', function(e) { if (e.target === modal) closeModal(); });
+  var rd = document.getElementById('rem-list-details');
+  if (rd && window.matchMedia && window.matchMedia('(max-width: 768px)').matches) rd.removeAttribute('open');
+  document.getElementById('rem-kind').addEventListener('change', kindChanged);
+  var rnSearchEl = document.getElementById('rem-note-search');
+  if (rnSearchEl) rnSearchEl.addEventListener('input', function() { renderRemNoteList(rnSearchEl.value); });
+  document.getElementById('rem-save-btn').addEventListener('click', saveForm);
+  document.getElementById('rem-cancel-btn').addEventListener('click', closeModal);
+  document.getElementById('rem-del-btn').addEventListener('click', function() {
+    if (!modal._editing) return;
+    rem = rem.filter(function(x) { return x.id !== modal._editing; });
+    save(); renderList(); updateBadge(); closeModal();
+  });
+  var pb = document.getElementById('rem-ntperm-btn');
+  if (pb) pb.addEventListener('click', function() {
+    try {
+      if ('Notification' in window) {
+        Notification.requestPermission().then(function(p) {
+          document.getElementById('rem-ntperm').style.display = 'none';
+          if (p === 'granted') showToast({ text: 'Уведомления браузера включены', kind: 'once', nextAt: 0, noteId: '' });
+        });
+      }
+    } catch (eP0) {}
+  });
+}
+function dtLocalValue(ts) {
+  var d = ts ? new Date(ts) : new Date(Date.now() + 3600000);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function kindChanged() {
+  var k = document.getElementById('rem-kind').value;
+  document.getElementById('rem-time').style.display = k === 'daily' ? '' : 'none';
+  document.getElementById('rem-n').style.display = (k === 'ndays' || k === 'nhours') ? '' : 'none';
+  document.getElementById('rem-n-lbl').style.display = (k === 'ndays' || k === 'nhours') ? '' : 'none';
+  document.getElementById('rem-n-lbl').textContent = k === 'ndays' ? 'сут.' : 'ч.';
+  document.getElementById('rem-dt-wrap').style.display = k === 'daily' ? 'none' : '';
+  if (k !== 'daily' && k === 'once' && !document.getElementById('rem-dt').value) document.getElementById('rem-dt').value = dtLocalValue();
+}
+function renderList() {
+  var L = document.getElementById('rem-list'); if (!L) return;
+  var sum = document.getElementById('rem-list-sum'); if (sum) sum.textContent = 'Активные напоминания (' + rem.length + ')';
+  if (!rem.length) { L.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;">Пока нет напоминаний. Добавьте первое ниже — оно сработает в назначенное время.</div>'; return; }
+  rem.sort(function(a, b) { return (a.nextAt || 0) - (b.nextAt || 0); });
+  var h = '';
+  for (var i = 0; i < rem.length; i++) {
+    var r = rem[i]; var nt = noteTitle(r.noteId);
+    h += '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;background:var(--mac-panel);">'
+      + '<div style="flex:1;min-width:0;"><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.text) + '</div>'
+      + '<div style="font-size:12px;color:var(--text-secondary);">' + esc(desc(r)) + ' · ' + esc(fmtLeft(r.nextAt || 0)) + (nt ? ' · 📄 ' + esc(nt) : '') + '</div></div>'
+      + '<button class="rem-edit" data-id="' + esc(r.id) + '" title="Изменить">✎</button>'
+      + '<button class="rem-del" data-id="' + esc(r.id) + '" title="Удалить">🗑</button></div>';
+  }
+  L.innerHTML = h;
+  var eds = L.querySelectorAll('.rem-edit');
+  for (var a = 0; a < eds.length; a++) eds[a].onclick = function() { editById(this.getAttribute('data-id')); };
+  var dels = L.querySelectorAll('.rem-del');
+  for (var b = 0; b < dels.length; b++) dels[b].onclick = function() {
+    var id = this.getAttribute('data-id');
+    rem = rem.filter(function(x) { return x.id !== id; });
+    save(); renderList(); updateBadge();
+  };
+}
+function fillNoteSelect(sel) {
+  sel.innerHTML = '<option value="">— нет —</option>';
+  try {
+    if (typeof notes !== 'undefined') {
+      var arr = notes.slice().sort(function(a, b) { return String(a.title || '').localeCompare(String(b.title || ''), 'ru'); });
+      for (var i = 0; i < arr.length; i++) {
+        var o = document.createElement('option');
+        o.value = arr[i].id; o.textContent = (arr[i].title || 'Без названия');
+        sel.appendChild(o);
+      }
+    }
+  } catch (eS0) {}
+  var searchEl = document.getElementById('rem-note-search');
+  if (searchEl) searchEl.value = '';
+  renderRemNoteList('');
+}
+function remNoteSearchValue() {
+  var sel = document.getElementById('rem-note');
+  var searchEl = document.getElementById('rem-note-search');
+  if (!sel || !searchEl) return;
+  var opt = sel.selectedIndex > -1 ? sel.options[sel.selectedIndex] : null;
+  searchEl.value = (sel.value && opt) ? opt.textContent : '';
+  renderRemNoteList('');
+}
+function renderRemNoteList(qRaw) {
+  var sel = document.getElementById('rem-note');
+  var box = document.getElementById('rem-note-list');
+  if (!sel || !box) return;
+  var q = String(qRaw || '').trim().toLowerCase();
+  var cur = sel.value || '';
+  var frag = document.createDocumentFragment();
+  var count = 0;
+  function addItem(value, label, isSel) {
+    var el = document.createElement('div');
+    el.style.cssText = 'display:flex;align-items:center;padding:7px 10px;cursor:pointer;font-size:13px;color:var(--text-main);border-bottom:1px solid var(--border-light);'
+      + (isSel ? 'background:var(--accent-light);color:var(--accent);font-weight:500;' : '');
+    el.textContent = label;
+    if (!isSel) {
+      el.onmouseenter = function() { el.style.background = 'var(--bg-hover)'; };
+      el.onmouseleave = function() { el.style.background = 'transparent'; };
+    }
+    el.onclick = function() {
+      sel.value = value;
+      remNoteSearchValue();
+    };
+    frag.appendChild(el);
+    count++;
+  }
+  addItem('', '— нет —', !cur);
+  var opts = sel.options;
+  // сортировка списка поиска: свежая заметка (по дате изменения/создания) — первой
+  var byId = {};
+  try {
+    if (typeof notes !== 'undefined') {
+      for (var j = 0; j < notes.length; j++) byId[notes[j].id] = notes[j];
+    }
+  } catch (eNL0) {}
+  var items = [];
+  for (var i = 1; i < opts.length; i++) {
+    var label = opts[i].textContent;
+    if (q && label.toLowerCase().indexOf(q) === -1) continue;
+    var nn = byId[opts[i].value];
+    var ts = nn ? (nn.updated || nn.created || 0) : 0;
+    items.push({ v: opts[i].value, l: label, s: opts[i].value === cur, t: ts });
+  }
+  items.sort(function(a, b) { return b.t - a.t; });
+  for (var k = 0; k < items.length; k++) addItem(items[k].v, items[k].l, items[k].s);
+  if (!count) box.innerHTML = '<div style="padding:10px;color:var(--text-secondary);font-size:13px;">Ничего не найдено</div>';
+  else { box.innerHTML = ''; box.appendChild(frag); }
+}
+function resetForm() {
+  modal._editing = null;
+  document.getElementById('rem-text').value = '';
+  document.getElementById('rem-kind').value = 'once';
+  document.getElementById('rem-time').value = '09:00';
+  document.getElementById('rem-n').value = '1';
+  document.getElementById('rem-dt').value = dtLocalValue();
+  document.getElementById('rem-del-btn').style.display = 'none';
+  fillNoteSelect(document.getElementById('rem-note'));
+  kindChanged();
+}
+function editById(id) {
+  var r = null;
+  for (var i = 0; i < rem.length; i++) if (rem[i].id === id) { r = rem[i]; break; }
+  if (!r) return;
+  resetForm();
+  modal._editing = id;
+  document.getElementById('rem-text').value = r.text || '';
+  document.getElementById('rem-kind').value = r.kind || 'once';
+  document.getElementById('rem-time').value = r.time || '09:00';
+  document.getElementById('rem-n').value = r.n || 1;
+  if (r.startAt) document.getElementById('rem-dt').value = dtLocalValue(r.startAt);
+  var sel = document.getElementById('rem-note');
+  fillNoteSelect(sel); sel.value = r.noteId || '';
+  remNoteSearchValue();
+  document.getElementById('rem-del-btn').style.display = '';
+  kindChanged();
+}
+function saveForm() {
+  var textEl = document.getElementById('rem-text');
+  var text = textEl.value.trim();
+  if (!text) { textEl.focus(); return; }
+  var kind = document.getElementById('rem-kind').value;
+  var n = parseInt(document.getElementById('rem-n').value, 10) || 1; if (n < 1) n = 1;
+  var time = document.getElementById('rem-time').value || '09:00';
+  var dtv = document.getElementById('rem-dt').value;
+  var noteId = document.getElementById('rem-note').value || '';
+  if (kind !== 'daily' && !dtv) { document.getElementById('rem-dt').focus(); return; }
+  var r = null, isNew = true;
+  if (modal._editing) {
+    for (var i = 0; i < rem.length; i++) if (rem[i].id === modal._editing) { r = rem[i]; break; }
+    isNew = !r;
+  }
+  if (!r) r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  r.text = text; r.kind = kind; r.n = n; r.time = time; r.noteId = noteId;
+  r.startAt = kind === 'daily' ? null : new Date(dtv).getTime();
+  r.nextAt = nextFrom(kind, dtv, time, n);
+  if (isNew) rem.push(r);
+  save(); renderList(); updateBadge(); closeModal();
+}
+function closeModal() { if (modal) modal.classList.remove('show'); modal._editing = null; }
+function openModal() {
+  ensureModal();
+  var perm = document.getElementById('rem-ntperm');
+  if ('Notification' in window && Notification.permission === 'default') perm.style.display = '';
+  else perm.style.display = 'none';
+  resetForm();
+  renderList();
+  modal.classList.add('show');
+  setTimeout(function() { document.getElementById('rem-text').focus(); }, 60);
+}
+function updateBadge() {
+  var btn = document.getElementById('remind-btn'); if (!btn) return;
+  var n = rem.length;
+  btn.innerHTML = '🔔 Напоминания' + (n ? ' <span class="rem-badge">' + n + '</span>' : '');
+  btn.title = n ? 'Активных напоминаний: ' + n : 'Напоминания по дням, суткам и часам';
+}
+var style = document.createElement('style');
+style.textContent = '#rem-toast-wrap{position:fixed;top:46px;right:14px;z-index:12000;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 28px));}'
+  + '.rem-toast{background:rgba(255,255,255,.86);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:12px 14px;font-size:13px;color:var(--text-main);animation:remIn .3s ease;}'
+  + '[data-theme="dark"] .rem-toast{background:rgba(28,28,32,.86);}'
+  + '.rem-toast .rt-title{font-weight:600;margin-bottom:2px;}'
+  + '.rem-toast .rt-sub{color:var(--text-secondary);font-size:12px;}'
+  + '.rem-toast .rt-actions{display:flex;gap:8px;margin-top:8px;}'
+  + '.rem-toast .rt-actions button{font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--mac-panel);color:var(--text-main);cursor:pointer;}'
+  + '.rem-toast .rt-actions button.rt-open{background:var(--accent);border-color:var(--accent);color:#fff;}'
+  + '.rem-toast.rem-out{opacity:0;transform:translateY(-8px);transition:all .35s ease;}'
+  + '@keyframes remIn{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}'
+  + '.rem-badge{display:inline-block;background:var(--danger);color:#fff;border-radius:9px;font-size:10px;padding:1px 6px;margin-left:2px;}'
+  + '.rem-edit,.rem-del{border:1px solid var(--border);background:var(--mac-panel);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px;color:var(--text-secondary);flex-shrink:0;}'
+  + '.rem-edit:hover,.rem-del:hover{border-color:var(--accent);color:var(--accent);}'
+  + '.rem-toast .rt-snooze{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;}'
+  + '.rem-toast .rt-snooze .rt-sl{font-size:11px;color:var(--text-secondary);margin-right:2px;white-space:nowrap;}'
+  + '.rem-toast .rt-snooze button{font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--gray-light);color:var(--accent);cursor:pointer;transition:all .15s;}'
+  + '.rem-toast .rt-snooze button:hover{background:var(--accent-light);border-color:var(--accent);}';
+document.head.appendChild(style);
+var btn = document.getElementById('remind-btn');
+if (btn) btn.addEventListener('click', openModal);
+tick();
+setInterval(tick, 20000);
+try { document.addEventListener('visibilitychange', function() { if (!document.hidden) tick(); }); } catch (eT0) {}
+})();
+</script>
+
 </body>
 </html>
