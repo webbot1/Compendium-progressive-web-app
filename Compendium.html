@@ -13133,6 +13133,10 @@ function beep() {
 var wrap = null;
 function ensureWrap() { if (!wrap || !wrap.parentNode) { wrap = document.createElement('div'); wrap.id = 'rem-toast-wrap'; document.body.appendChild(wrap); } }
 function showToast(r) {
+  // Если напоминание сработало в фоне и догоняет пользователя — тост не исчезает сам,
+  // ждёт нажатия «OK» / «Открыть заметку» / «Напомнить позже».
+  var sticky = false;
+  try { sticky = !!r._waitShow; if (sticky) delete r._waitShow; } catch (eS9) {}
   ensureWrap();
   var el = document.createElement('div'); el.className = 'rem-toast';
   var nt = noteTitle(r.noteId);
@@ -13152,7 +13156,7 @@ function showToast(r) {
   for (var si = 0; si < sbs.length; si++) sbs[si].onclick = function() { snooze(r, parseInt(this.getAttribute('data-min'), 10) || 5); el.remove(); };
   var ob = el.querySelector('.rt-open');
   if (ob) ob.onclick = function() { openRemNote(r.noteId); el.remove(); };
-  setTimeout(function() { if (el.parentNode) { el.classList.add('rem-out'); setTimeout(function() { el.remove(); }, 400); } }, 60000);
+  if (!sticky) setTimeout(function() { if (el.parentNode) { el.classList.add('rem-out'); setTimeout(function() { el.remove(); }, 400); } }, 60000);
 }
 function snooze(r, minutes) {
   var t = Date.now() + Math.max(1, minutes) * 60000;
@@ -13165,7 +13169,13 @@ function fire(r) {
   var nt = noteTitle(r.noteId);
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
-      var n = new Notification('⏰ ' + (r.text || 'Напоминание'), { body: nt ? ('заметка: ' + nt) : 'Наступило время напоминания' });
+      // Сработало в фоне — тост тоже сделаем «липким», чтобы он ждал возврата
+      try { if (document.hidden) r._waitShow = true; } catch (eF2) {}
+      var n = new Notification('⏰ ' + (r.text || 'Напоминание'), {
+        body: nt ? ('заметка: ' + nt) : 'Наступило время напоминания',
+        tag: 'rem-' + (r.id || 'x'),
+        renotify: true
+      });
       n.onclick = function() { try { window.focus(); if (r.noteId) openRemNote(r.noteId); } catch (eF1) {} };
     }
   } catch (eF0) {}
@@ -13180,13 +13190,18 @@ function advance(r) {
 }
 function tick() {
   var now = Date.now(), changed = false, fired = [];
+  var sysOk = false;
+  try { sysOk = ('Notification' in window) && Notification.permission === 'granted'; } catch (eTk0) { sysOk = false; }
   for (var i = rem.length - 1; i >= 0; i--) {
     var r = rem[i];
     if (!r.nextAt) continue;
     if (r.nextAt <= now) {
+      // Страница в фоне, а системных уведомлений нет — не сжигаем напоминание,
+      // откладываем показ до возврата на вкладку (visibilitychange или ближайший тик).
+      if (document.hidden && !sysOk) { r._waitShow = true; continue; }
       fired.push(r);
       if (r.kind === 'once') { rem.splice(i, 1); changed = true; }
-      else { advance(r); changed = true; }
+      else { advance(r); if (r._waitShow) delete r._waitShow; changed = true; }
     }
   }
   if (changed) save();
@@ -13201,7 +13216,7 @@ function ensureModal() {
   modal.className = 'modal-overlay'; modal.id = 'rem-modal';
   modal.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:480px;max-width:92%;max-height:84vh;overflow-y:auto;box-shadow:var(--shadow-lg);font-size:14px;">'
     + '<h3 style="margin:0 0 10px;">🔔 Напоминания</h3>'
-    + '<div id="rem-ntperm" style="margin-bottom:8px;display:none;"><button id="rem-ntperm-btn" class="btn-secondary">🔔 Разрешить системные уведомления</button></div>'
+    + '<div id="rem-ntperm" style="margin-bottom:8px;display:none;"></div>'
     + '<details id="rem-list-details" open style="margin-bottom:10px;"><summary id="rem-list-sum" style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text-secondary);padding:8px 0;user-select:none;-webkit-user-select:none;box-sizing:border-box;">Активные напоминания</summary><div id="rem-list" style="margin-top:4px;max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div></details>'
     + '<div style="border-top:1px solid var(--border-light);padding-top:10px;">'
     + '<input id="rem-text" type="text" placeholder="Что напомнить?" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;margin-bottom:8px;">'
@@ -13241,17 +13256,7 @@ function ensureModal() {
     rem = rem.filter(function(x) { return x.id !== modal._editing; });
     save(); renderList(); updateBadge(); closeModal();
   });
-  var pb = document.getElementById('rem-ntperm-btn');
-  if (pb) pb.addEventListener('click', function() {
-    try {
-      if ('Notification' in window) {
-        Notification.requestPermission().then(function(p) {
-          document.getElementById('rem-ntperm').style.display = 'none';
-          if (p === 'granted') showToast({ text: 'Уведомления браузера включены', kind: 'once', nextAt: 0, noteId: '' });
-        });
-      }
-    } catch (eP0) {}
-  });
+  wirePerm();
 }
 function dtLocalValue(ts) {
   var d = ts ? new Date(ts) : new Date(Date.now() + 3600000);
@@ -13276,7 +13281,7 @@ function renderList() {
     var r = rem[i]; var nt = noteTitle(r.noteId);
     h += '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;background:var(--mac-panel);">'
       + '<div style="flex:1;min-width:0;"><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.text) + '</div>'
-      + '<div style="font-size:12px;color:var(--text-secondary);">' + esc(desc(r)) + ' · ' + esc(fmtLeft(r.nextAt || 0)) + (nt ? ' · 📄 ' + esc(nt) : '') + '</div></div>'
+      + '<div style="font-size:12px;color:var(--text-secondary);">' + esc(desc(r)) + ' · ' + (r._waitShow ? '⏳ время прошло — сработает при открытии приложения' : esc(fmtLeft(r.nextAt || 0))) + (nt ? ' · 📄 ' + esc(nt) : '') + '</div></div>'
       + '<button class="rem-edit" data-id="' + esc(r.id) + '" title="Изменить">✎</button>'
       + '<button class="rem-del" data-id="' + esc(r.id) + '" title="Удалить">🗑</button></div>';
   }
@@ -13411,11 +13416,57 @@ function saveForm() {
   save(); renderList(); updateBadge(); closeModal();
 }
 function closeModal() { if (modal) modal.classList.remove('show'); modal._editing = null; }
+function permUi() {
+  var perm = document.getElementById('rem-ntperm');
+  if (!perm) return;
+  if (!('Notification' in window)) {
+    perm.style.display = '';
+    perm.innerHTML = '<div style="font-size:12px;color:var(--text-secondary);line-height:1.4;">Системные уведомления в этом браузере недоступны (так бывает, например, в Safari на iPhone). Напоминания сработают при открытии приложения — держите вкладку открытой.</div>';
+    return;
+  }
+  if (Notification.permission === 'default') {
+    perm.style.display = '';
+    perm.innerHTML = '<button id="rem-ntperm-btn" class="btn-secondary">🔔 Разрешить системные уведомления</button>';
+    wirePerm();
+  } else if (Notification.permission === 'denied') {
+    perm.style.display = '';
+    perm.innerHTML = '<div style="font-size:12px;color:var(--text-secondary);line-height:1.4;">🔕 Уведомления запрещены в настройках браузера. Разрешите их для этого сайта (значок замка в адресной строке) — тогда напоминания будут приходить даже при свёрнутом окне.</div>';
+  } else {
+    perm.style.display = 'none';
+  }
+}
+function wirePerm() {
+  var pb = document.getElementById('rem-ntperm-btn');
+  if (!pb || pb._wired) return;
+  pb._wired = true;
+  pb.addEventListener('click', function() {
+    try {
+      askPerm(function(p) {
+        permUi();
+        if (p === 'granted') {
+          showToast({ text: 'Уведомления браузера включены', kind: 'once', nextAt: 0, noteId: '' });
+          try {
+            var tn = new Notification('✅ Уведомления включены', { body: 'Так будет выглядеть напоминание', tag: 'rem-test' });
+            tn.onclick = function() { try { window.focus(); } catch (eT1) {} };
+          } catch (eT2) {}
+        }
+        if (p === 'denied') showToast({ text: 'Уведомления запрещены — включить можно в настройках сайта', kind: 'once', nextAt: 0, noteId: '' });
+      });
+    } catch (eP0) {}
+  });
+}
+function askPerm(cb) {
+  // Notification.requestPermission(): в старых браузерах — только callback, в новых — промис. Подстраховываемся от двойного вызова.
+  try {
+    var done = false;
+    var fin = function(p) { if (done) return; done = true; cb(p || Notification.permission); };
+    var pr = Notification.requestPermission(fin);
+    if (pr && pr.then) pr.then(fin);
+  } catch (eP1) { cb(Notification.permission); }
+}
 function openModal() {
   ensureModal();
-  var perm = document.getElementById('rem-ntperm');
-  if ('Notification' in window && Notification.permission === 'default') perm.style.display = '';
-  else perm.style.display = 'none';
+  permUi();
   resetForm();
   renderList();
   modal.classList.add('show');
