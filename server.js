@@ -9,6 +9,11 @@
    - POST /api/push принимает {notes, deleted, templates, tplDeleted}
    - GET /api/pull отдаёт {notes, tombstones, templates, tplTombstones}
 
+  v5: добавлены напоминания:
+   - POST /api/push принимает {reminders, remDeleted}
+   - GET /api/pull отдаёт {reminders, remTombs}
+   - слияние по id, побеждает более новый (поле upd)
+
   v3: контракт выровнен с клиентом приложения:
    - GET /api/ping и /api/sync -> {ok, server, notes, notesCount}
    - GET /api/pull -> {ok, notes: [...], tombstones: {id: время}, notesCount}
@@ -56,7 +61,7 @@ var STATIC_FILES = {
 
 // ---------- База ----------
 function loadDb() {
-  var db = { notes: [], deleted: [], templates: [], tplDeleted: [], savedAt: null };
+  var db = { notes: [], deleted: [], templates: [], tplDeleted: [], reminders: [], remDeleted: [], savedAt: null };
   try {
     if (fs.existsSync(DB_FILE)) {
       var raw = fs.readFileSync(DB_FILE, "utf8");
@@ -66,6 +71,8 @@ function loadDb() {
       if (parsed.savedAt) db.savedAt = parsed.savedAt;
       if (Array.isArray(parsed.templates)) db.templates = parsed.templates;
       if (Array.isArray(parsed.tplDeleted)) db.tplDeleted = parsed.tplDeleted;
+      if (Array.isArray(parsed.reminders)) db.reminders = parsed.reminders;
+      if (Array.isArray(parsed.remDeleted)) db.remDeleted = parsed.remDeleted;
     }
   } catch (e) {
     console.error("[db] Не удалось прочитать " + DB_FILE + ": " + e.message);
@@ -175,6 +182,32 @@ function mergeTemplates(incoming) {
   return { added: added, updated: updated, skipped: skipped };
 }
 
+// ---------- Напоминания ----------
+function remTombsMap() {
+  var m = {};
+  for (var i = 0; i < db.remDeleted.length; i++) m[db.remDeleted[i].id] = db.remDeleted[i].at;
+  return m;
+}
+
+// Слияние напоминаний: по id, побеждает более новый (поле upd)
+function mergeReminders(incoming) {
+  var added = 0, updated = 0, skipped = 0;
+  if (!Array.isArray(incoming)) return { added: added, updated: updated, skipped: skipped };
+  for (var i = 0; i < incoming.length; i++) {
+    var r = incoming[i];
+    if (!r || !r.id) { skipped++; continue; }
+    var tomb = null;
+    for (var t = 0; t < db.remDeleted.length; t++) if (db.remDeleted[t].id === r.id) { tomb = db.remDeleted[t]; break; }
+    if (tomb && Number(r.upd || 0) <= tomb.at) { skipped++; continue; }
+    var idx = -1;
+    for (var j = 0; j < db.reminders.length; j++) if (db.reminders[j].id === r.id) { idx = j; break; }
+    if (idx === -1) { db.reminders.push(r); added++; }
+    else if (Number(r.upd || 0) > Number(db.reminders[idx].upd || 0)) { db.reminders[idx] = r; updated++; }
+    else skipped++;
+  }
+  return { added: added, updated: updated, skipped: skipped };
+}
+
 // ---------- HTTP ----------
 function setCORS(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -232,7 +265,7 @@ function serveHtml(req, res) {
 function serveDbFile(res) {
   fs.readFile(DB_FILE, function (err, data) {
     if (err) {
-      sendJson(res, 200, { ok: true, notes: [], tombstones: {}, templates: [], tplTombstones: [], notesCount: 0 });
+      sendJson(res, 200, { ok: true, notes: [], tombstones: {}, templates: [], tplTombstones: [], reminders: [], remTombs: {}, remDeleted: [], notesCount: 0 });
       return;
     }
     res.writeHead(200, {
@@ -315,6 +348,22 @@ var server = http.createServer(function (req, res) {
           }
         }
 
+        // Напоминания от клиента
+        var remStats = mergeReminders(payload.reminders);
+        var addedRemTombs = 0;
+        if (Array.isArray(payload.remDeleted)) {
+          for (var ri = 0; ri < payload.remDeleted.length; ri++) {
+            var rd = payload.remDeleted[ri];
+            if (!rd || !rd.id) continue;
+            var rat = Number(rd.at || Date.now());
+            var exR = null;
+            for (var rj = 0; rj < db.remDeleted.length; rj++) if (db.remDeleted[rj].id === rd.id) { exR = db.remDeleted[rj]; break; }
+            if (!exR) { db.remDeleted.push({ id: rd.id, at: rat }); addedRemTombs++; }
+            else if (rat > exR.at) { exR.at = rat; addedRemTombs++; }
+            for (var rk = db.reminders.length - 1; rk >= 0; rk--) if (db.reminders[rk].id === rd.id) db.reminders.splice(rk, 1);
+          }
+        }
+
         saveDb();
         sendJson(res, 200, {
           ok: true,
@@ -322,6 +371,8 @@ var server = http.createServer(function (req, res) {
           counts: { added: stats.added, merged: stats.merged, skipped: stats.skipped, tombs: addedTombs },
           templatesCount: db.templates.length,
           tpl: { added: tplStats.added, updated: tplStats.updated, skipped: tplStats.skipped, tombs: addedTplTombs },
+          rem: remStats,
+          remindersCount: db.reminders.length,
           totalNotes: db.notes.length,
           total: db.notes.length,
           changedIds: changedIds
@@ -342,10 +393,11 @@ var server = http.createServer(function (req, res) {
     sendJson(res, 200, {
       ok: true,
       server: "singularity-sync",
-      version: 3,
+      version: 4,
       serverTime: Date.now(),
       notes: db.notes.length,
-      notesCount: db.notes.length
+      notesCount: db.notes.length,
+      remindersCount: db.reminders.length
     });
     return;
   }
@@ -359,6 +411,8 @@ var server = http.createServer(function (req, res) {
       tombstones: tombstonesMap(),
       templates: db.templates,
       tplTombstones: tplTombsMap(),
+      reminders: db.reminders,
+      remTombs: remTombsMap(),
       notesCount: db.notes.length
     });
     return;
@@ -397,7 +451,7 @@ server.listen(PORT, "0.0.0.0", function () {
       }
     }
   } catch (e) {}
-  console.log("Compendium Sync Server v3 запущен");
+  console.log("Compendium Sync Server v5 запущен");
   console.log("  Локально:  http://localhost:" + PORT);
   nets.forEach(function (u) { console.log("  В сети:    " + u); });
   console.log("  База:      " + DB_FILE);

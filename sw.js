@@ -3,7 +3,7 @@
 // кэш используется только при недоступности сети (офлайн).
 // Свежая версия, полученная с хостинга, автоматически закэшируется
 // и будет отдаваться офлайн, пока не выйдет новая.
-const CACHE_NAME = 'compendium-v3';
+const CACHE_NAME = 'compendium-v4';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(
