@@ -18,6 +18,8 @@
    - GET /api/ping и /api/sync -> {ok, server, notes, notesCount}
    - GET /api/pull -> {ok, notes: [...], tombstones: {id: время}, notesCount}
    - POST /api/push -> {ok, total, totalNotes, counts, ...}
+
+  v6: AI-эндпоинты /api/ai/* (Ollama: эмбеддинги, RAG-чат со стримом)
 */
 "use strict";
 
@@ -29,11 +31,242 @@ var os = require("os");
 var PORT = parseInt(process.env.PORT || "8080", 10) || 8080;
 var DB_FILE = path.join(__dirname, "sync_db.json");
 
+// ---------- AI: Ollama ----------
+var urlMod = require("url");
+var AI_OLLAMA = (process.env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+var AI_CHAT_MODEL = process.env.AI_CHAT_MODEL || "qwen2.5:1.5b";
+var AI_EMBED_MODEL = process.env.AI_EMBED_MODEL || "bge-m3";
+var AI_INDEX_FILE = path.join(__dirname, "ai_index.json");
+var AI_TOPK = parseInt(process.env.AI_TOPK || "5", 10) || 5;
+var AI_CHUNK = 700, AI_OVERLAP = 120, AI_MAXCHUNKS = 25;
+
+function ollamaPost(apiPath, payload, timeoutMs, cb) {
+  var data = Buffer.from(JSON.stringify(payload), "utf8");
+  var u = urlMod.parse(AI_OLLAMA + apiPath);
+  var req = http.request({
+    hostname: u.hostname, port: u.port || 80, path: u.path, method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": data.length },
+    timeout: timeoutMs || 120000
+  }, function (r) {
+    var chunks = [], size = 0;
+    r.on("data", function (c) { size += c.length; if (size > 200e6) { r.destroy(); return; } chunks.push(c); });
+    r.on("end", function () { cb(null, r.statusCode, Buffer.concat(chunks).toString("utf8")); });
+  });
+  req.on("timeout", function () { req.destroy(new Error("timeout")); });
+  req.on("error", function (e) { cb(e, 0, null); });
+  req.end(data);
+  return req;
+}
+
+// Стрим ответа Ollama -> клиент (NDJSON Ollama превращаем в чистый текст)
+function ollamaStream(apiPath, payload, res) {
+  var data = Buffer.from(JSON.stringify(payload), "utf8");
+  var u = urlMod.parse(AI_OLLAMA + apiPath);
+  var req = http.request({
+    hostname: u.hostname, port: u.port || 80, path: u.path, method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": data.length }
+  }, function (r) {
+    if (r.statusCode !== 200) { res.write("\n[Ошибка Ollama: HTTP " + r.statusCode + "]"); r.resume(); r.on("end", function () { res.end(); }); return; }
+    var buf = "";
+    r.on("data", function (c) {
+      buf += c.toString("utf8");
+      var nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        var line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line) continue;
+        var d = null; try { d = JSON.parse(line); } catch (e) { continue; }
+        if (d && d.message && d.message.content) res.write(d.message.content);
+        if (d && d.done) { res.end(); return; }
+      }
+    });
+    r.on("end", function () { res.end(); });
+    r.on("error", function () { try { res.end(); } catch (e2) {} });
+  });
+  req.on("error", function (e) { res.write("\n[Нет связи с Ollama: " + e.message + "]"); res.end(); });
+  req.end(data);
+  return req;
+}
+
+// Текст заметки (та же логика, что в приложении)
+function aiNoteText(n) {
+  var parts = [];
+  if (n.isTableNote) {
+    parts.push(n.title || "");
+    parts.push((n.columns || []).join(" "));
+    if (Array.isArray(n.rows)) for (var r = 0; r < n.rows.length; r++) parts.push((n.rows[r] || []).join(" "));
+  } else {
+    parts.push(n.title || "");
+    var bs = n.blocks || [];
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (b && b.type === "table" && Array.isArray(b.rows)) {
+        for (var rr = 0; rr < b.rows.length; rr++) parts.push((b.rows[rr] || []).join(" "));
+      } else if (b && b.text) parts.push(b.text);
+    }
+  }
+  if (n.noteText) parts.push(n.noteText);
+  parts.push((n.tags || []).join(" "));
+  return parts.join("\n");
+}
+
+function aiChunks(text) {
+  var out = [], para = String(text || "").split(/\n\s*\n/), cur = "";
+  function push() { if (cur.trim()) out.push(cur.trim().slice(0, AI_CHUNK)); cur = ""; }
+  for (var i = 0; i < para.length; i++) {
+    var p = para[i];
+    if (!p.trim()) continue;
+    if (p.length > AI_CHUNK) {
+      push();
+      for (var j = 0; j < p.length; j += AI_CHUNK - AI_OVERLAP) {
+        var pc = p.slice(j, j + AI_CHUNK).trim();
+        if (pc) out.push(pc);
+      }
+    } else if ((cur + "\n" + p).length > AI_CHUNK) { push(); cur = p; }
+    else cur = cur ? cur + "\n" + p : p;
+  }
+  push();
+  return out.slice(0, AI_MAXCHUNKS);
+}
+
+var aiIndex = null, aiBuilding = false, aiLastBuild = 0;
+function aiSignature() {
+  var sum = 0, mx = 0;
+  for (var i = 0; i < db.notes.length; i++) {
+    var t = Number(db.notes[i].updated || db.notes[i].created || 0);
+    sum = (sum + t) % 9007199254740000; if (t > mx) mx = t;
+  }
+  return db.notes.length + ":" + sum + ":" + mx;
+}
+function aiIndexLoad() {
+  try {
+    if (!fs.existsSync(AI_INDEX_FILE)) return;
+    var idx = JSON.parse(fs.readFileSync(AI_INDEX_FILE, "utf8"));
+    if (idx && idx.model === AI_EMBED_MODEL && Array.isArray(idx.chunks)) aiIndex = idx;
+  } catch (e) { aiIndex = null; }
+}
+function aiIndexSave() {
+  try {
+    var tmp = AI_INDEX_FILE + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(aiIndex), "utf8");
+    fs.renameSync(tmp, AI_INDEX_FILE);
+  } catch (e) { console.error("[ai] запись индекса: " + e.message); }
+}
+function aiEmbedBatch(texts, cb) {
+  ollamaPost("/api/embed", { model: AI_EMBED_MODEL, input: texts }, 300000, function (err, code, body) {
+    if (err) return cb(err);
+    var d = null; try { d = JSON.parse(body); } catch (e) {}
+    if (code !== 200 || !d || !Array.isArray(d.embeddings)) return cb(new Error("embed HTTP " + code));
+    cb(null, d.embeddings);
+  });
+}
+function aiBuildIndex(done) {
+  if (aiBuilding) { if (done) done(new Error("already building")); return; }
+  if (Date.now() - aiLastBuild < 15000) { if (done) done(new Error("throttled")); return; }
+  aiBuilding = true; aiLastBuild = Date.now();
+  var sig = aiSignature(), chunks = [];
+  for (var i = 0; i < db.notes.length; i++) {
+    var n = db.notes[i], text = aiNoteText(n);
+    if (!text.trim()) continue;
+    var cs = aiChunks(text);
+    for (var j = 0; j < cs.length; j++) chunks.push({ noteId: n.id, title: n.title || "", ts: Number(n.updated || n.created || 0), text: cs[j] });
+  }
+  if (!chunks.length) { aiIndex = { model: AI_EMBED_MODEL, dim: 0, sig: sig, chunks: [] }; aiIndexSave(); aiBuilding = false; if (done) done(null, 0); return; }
+  function step(k) {
+    if (k >= chunks.length) {
+      aiIndex = { model: AI_EMBED_MODEL, dim: chunks[0].vec ? chunks[0].vec.length : 0, sig: sig, chunks: chunks };
+      aiIndexSave(); aiBuilding = false;
+      console.log("[ai] индекс готов: " + chunks.length + " фрагментов");
+      if (done) done(null, chunks.length);
+      return;
+    }
+    var batch = chunks.slice(k, k + 16);
+    aiEmbedBatch(batch.map(function (c) { return "passage: " + c.text; }), function (err, vecs) {
+      if (err) { aiBuilding = false; console.error("[ai] эмбеддинги недоступны: " + err.message); if (done) done(err); return; }
+      for (var b = 0; b < batch.length; b++) batch[b].vec = vecs[b];
+      step(k + batch.length);
+    });
+  }
+  step(0);
+}
+function aiEnsureIndex(cb) {
+  if (aiIndex && aiIndex.sig === aiSignature()) return cb();
+  aiBuildIndex(function () { cb(); }); // при ошибке отвечаем старым индексом
+}
+function aiCos(a, b) {
+  var s = 0, na = 0, nb = 0;
+  for (var i = 0; i < a.length && i < b.length; i++) { s += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  var d = Math.sqrt(na) * Math.sqrt(nb);
+  return d > 0 ? s / d : 0;
+}
+function aiSearch(vec, topK) {
+  if (!aiIndex || !aiIndex.chunks.length) return [];
+  var scored = [];
+  for (var i = 0; i < aiIndex.chunks.length; i++) {
+    if (!aiIndex.chunks[i].vec) continue;
+    var t = aiCos(vec, aiIndex.chunks[i].vec);
+    if (t > 0.2) scored.push({ i: i, s: t });
+  }
+  scored.sort(function (a, b) { return b.s - a.s; });
+  var seen = {}, out = [];
+  for (var k = 0; k < scored.length && out.length < topK; k++) {
+    var c = aiIndex.chunks[scored[k].i];
+    if ((seen[c.noteId] || 0) >= 2) continue; // не более 2 фрагментов с заметки
+    seen[c.noteId]++;
+    out.push({ noteId: c.noteId, title: c.title, score: Math.round(scored[k].s * 1000) / 1000, text: c.text });
+  }
+  return out;
+}
+function aiHandleChat(req, res, payload) {
+  var q = String(payload.question || "").trim();
+  if (!q) { sendJson(res, 400, { ok: false, error: "empty question" }); return; }
+  aiEnsureIndex(function () {
+    aiEmbedBatch(["query: " + q], function (err, vecs) {
+      if (err) { sendJson(res, 503, { ok: false, error: "ollama_unreachable", detail: err.message }); return; }
+      var hits = aiSearch(vecs[0], AI_TOPK);
+      var ctx = hits.map(function (h, i) { return "[" + (i + 1) + "] Заметка: " + h.title + "\n" + h.text; }).join("\n\n");
+      var sys = "Ты — ассистент личной базы заметок Compendium. Отвечай кратко и по делу на языке вопроса. Опирайся только на приведённый контекст; если данных недостаточно — честно скажи об этом. Не выдумывай факты.";
+      var user = (ctx ? "Контекст из заметок:\n\n" + ctx + "\n\n" : "") + "Вопрос: " + q;
+      res.writeHead(200, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-AI-Sources": encodeURIComponent(JSON.stringify(hits.map(function (h) { return { noteId: h.noteId, title: h.title, score: h.score }; }))),
+        "X-AI-Model": AI_CHAT_MODEL
+      });
+      var o = ollamaStream("/api/chat", {
+        model: AI_CHAT_MODEL,
+        messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+        stream: true
+      }, res);
+      o.on("error", function () { try { res.end(); } catch (e) {} });
+    });
+  });
+}
+function aiHandlePost(req, res, url) {
+  setCORS(res);
+  readBody(req, function (raw) {
+    var payload = null;
+    try { payload = JSON.parse(raw || "{}"); } catch (e) {}
+    if (url === "/api/ai/chat") { aiHandleChat(req, res, payload || {}); return; }
+    if (url === "/api/ai/embed") {
+      var texts = Array.isArray(payload && payload.texts) ? payload.texts : (payload && payload.text ? [payload.text] : null);
+      if (!texts || !texts.length || texts.length > 64) { sendJson(res, 400, { ok: false, error: "need text(s)" }); return; }
+      aiEmbedBatch(texts, function (err, vecs) {
+        if (err) { sendJson(res, 503, { ok: false, error: "ollama_unreachable", detail: err.message }); return; }
+        sendJson(res, 200, { ok: true, model: AI_EMBED_MODEL, dim: vecs[0].length, vecs: vecs });
+      });
+      return;
+    }
+    if (url === "/api/ai/reindex") { aiBuildIndex(function (err, n) { if (err) sendJson(res, 503, { ok: false, error: err.message }); else sendJson(res, 200, { ok: true, chunks: n }); }); return; }
+    sendJson(res, 404, { ok: false, error: "unknown ai action" });
+  });
+}
+
+
 // Выбор HTML-файла: среди кандидатов берём тот, что содержит самый свежий
 // маркер сборки (plannerNN), при равенстве — самый новый по времени изменения.
 // Так сервер всегда отдаёт актуальную версию, даже если файл называется по-старому.
 var HTML_FILE = (function () {
-  var candidates = ["Compendium.html", "Florilegium.html", "Singularity.html"];
+  var candidates = ["Compendium.html", "Florilegium.html", "Singularity.html", "index.html"];
   var found = [];
   for (var i = 0; i < candidates.length; i++) {
     var p = path.join(__dirname, candidates[i]);
@@ -81,6 +314,7 @@ function loadDb() {
 }
 
 var db = loadDb();
+aiIndexLoad();
 
 function saveDb() {
   db.savedAt = new Date().toISOString();
@@ -285,6 +519,8 @@ function tombstonesMap() {
 
 var server = http.createServer(function (req, res) {
   var url = (req.url || "/").split("?")[0];
+    if (req.method === "POST" && url.indexOf("/api/ai/") === 0) { aiHandlePost(req, res, url); return; }
+
 
   if (req.method === "OPTIONS") {
     setCORS(res);
@@ -423,6 +659,26 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
+  if (url === "/api/ai/status") {
+    sendJson(res, 200, {
+      ok: true, ollama: AI_OLLAMA, chatModel: AI_CHAT_MODEL, embedModel: AI_EMBED_MODEL,
+      chunks: aiIndex ? aiIndex.chunks.length : 0, notesCount: db.notes.length,
+      building: aiBuilding, stale: !aiIndex || aiIndex.sig !== aiSignature()
+    });
+    return;
+  }
+
+    if (url.indexOf("/ai-models/") === 0) {
+    var f = path.join(__dirname, "ai-models", url.slice("/ai-models/".length).replace(/\.\./g, ""));
+    if (fs.existsSync(f)) {
+      var ext = path.extname(f).toLowerCase();
+      var types = { ".onnx": "application/octet-stream", ".json": "application/json", ".txt": "text/plain" };
+      res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream", "Cache-Control": "public, max-age=31536000" });
+      fs.createReadStream(f).pipe(res);
+      return;
+    }
+  }
+
   var staticDef = STATIC_FILES[url];
   if (staticDef) {
     fs.readFile(path.join(__dirname, staticDef.file), function (err, data) {
@@ -451,7 +707,7 @@ server.listen(PORT, "0.0.0.0", function () {
       }
     }
   } catch (e) {}
-  console.log("Compendium Sync Server v5 запущен");
+  console.log("Compendium Sync Server v6 запущен");
   console.log("  Локально:  http://localhost:" + PORT);
   nets.forEach(function (u) { console.log("  В сети:    " + u); });
   console.log("  База:      " + DB_FILE);
