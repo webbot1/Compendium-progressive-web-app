@@ -14164,6 +14164,10 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     else{ parts.push(n.title||''); (n.blocks||[]).forEach(function(b){ if(b){ if(b.type==='table'&&Array.isArray(b.rows)){ b.rows.forEach(function(r){ (r||[]).forEach(function(c){parts.push(c);}); }); } else if(b.text) parts.push(b.text); } }); }
     if(n.noteText) parts.push(n.noteText);
     (n.tags||[]).forEach(function(t){parts.push(t);});
+    if(n.status){ try{ if(STATUSES[n.status]) parts.push(STATUSES[n.status].label); else parts.push(n.status); }catch(eS){} }
+    if(n.due){ parts.push('дата: '+n.due+((n.dueEnd&&n.dueEnd>=n.due)?' — '+n.dueEnd:''));
+      try{ parts.push(aiDateWords(new Date(n.due+'T00:00:00').getTime()));
+        if(n.dueEnd&&n.dueEnd>=n.due) parts.push(aiDateWords(new Date(n.dueEnd+'T00:00:00').getTime())); }catch(eD){} }
     return parts.filter(Boolean).join('\n');
   }
   function chunkLocal(text){
@@ -14215,7 +14219,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   function localSig(list){
     var s=0,mx=0;
     for(var i=0;i<list.length;i++){ var t=Number(list[i].updated||list[i].created||0); s=(s+t)%9007199254740000; if(t>mx)mx=t; }
-    return list.length+':'+s+':'+mx;
+    return 'v3:'+list.length+':'+s+':'+mx;
   }
   function idxKeyFor(dim,defKey){ // кеш IndexedDB ведём по фактической модели (384 — e5-small)
     if(dim===384) return 'idx2_Xenova/multilingual-e5-small';
