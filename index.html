@@ -14326,6 +14326,52 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       return hit/words.length;
     }catch(e){ return 0; }
   }
+  // ===== Даты: извлечение, мемоизация, бустинг =====
+  var AI_MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  function aiMonthOf(s){ s=String(s||'').toLowerCase(); var m={янв:1,фев:2,мар:3,апр:4,мае:5,мая:5,май:5,июн:6,июл:7,авг:8,сен:9,окт:10,ноя:11,дек:12}; return m[s.slice(0,3)]||0; }
+  function aiPad(n){ return (n<10?'0':'')+n; }
+  function aiExtractDates(text){
+    var out=[], t=String(text||''), m;
+    function push(y,mo,d){ if(y>=1970&&y<=2100&&mo>=1&&mo<=12&&d>=1&&d<=31){ var ms=new Date(y,mo-1,d).getTime(); if(!isNaN(ms)) out.push(ms); } }
+    var reN=/(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/g;
+    while(m=reN.exec(t)){ var y=+m[3]; if(y<100) y+=(y<50?2000:1900); push(y,+m[2],+m[1]); }
+    var reI=/(\d{4})-(\d{2})-(\d{2})/g;
+    while(m=reI.exec(t)) push(+m[1],+m[2],+m[3]);
+    var reW=/(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?/gi;
+    while(m=reW.exec(t)){ var mo=aiMonthOf(m[2]); if(mo) push(m[3]?+m[3]:new Date().getFullYear(),mo,+m[1]); }
+    return out;
+  }
+  var __aiDateMemo={};
+  function aiDatesFor(it){
+    var key=(it.noteId||'')+'#'+String(it.text||'').length+'#'+String(it.title||'').length;
+    var v=__aiDateMemo[key];
+    if(!v){ v=aiExtractDates((it.title||'')+' '+(it.text||'')); __aiDateMemo[key]=v; }
+    return v;
+  }
+  function aiQueryDateRange(q){
+    q=String(q||'').toLowerCase();
+    var t0=new Date(); t0.setHours(0,0,0,0);
+    function D(n){ var d=new Date(t0); d.setDate(d.getDate()+n); return d.getTime(); }
+    var from=null,to=null;
+    function set(f,t2){ if(from===null||f<from) from=f; if(to===null||t2>to) to=t2; }
+    if(/послезавтра/.test(q)) set(D(2),D(3));
+    else if(/завтра/.test(q)) set(D(1),D(2));
+    if(/сегодня/.test(q)) set(t0.getTime(),t0.getTime()+864e5);
+    if(/вчера/.test(q)) set(D(-1),D(0));
+    var m;
+    if(m=/через\s+(\d+)\s+дн/.exec(q)){ var s=D(+m[1]); set(s,s+864e5); }
+    if(m=/(\d+)\s+дн[яй]\s+назад/.exec(q)) set(D(-(+m[1])),D(0));
+    if(/на этой неделе|текущ(ей|ую) недел/.test(q)){ var wd=(t0.getDay()+6)%7; set(t0.getTime()-wd*864e5,D(7-wd)); }
+    if(/на прошлой неделе/.test(q)){ var wd2=(t0.getDay()+6)%7; set(t0.getTime()-(wd2+7)*864e5,D(-wd2)); }
+    if(/на следующей неделе/.test(q)){ var wd3=(t0.getDay()+6)%7; set(D(7-wd3),D(14-wd3)); }
+    if(/в этом месяце|этого месяца/.test(q)) set(new Date(t0.getFullYear(),t0.getMonth(),1).getTime(), new Date(t0.getFullYear(),t0.getMonth()+1,1).getTime());
+    if(/в следующем месяце/.test(q)) set(new Date(t0.getFullYear(),t0.getMonth()+1,1).getTime(), new Date(t0.getFullYear(),t0.getMonth()+2,1).getTime());
+    var abs=aiExtractDates(q);
+    if(abs.length) set(Math.min.apply(null,abs), Math.max.apply(null,abs)+864e5);
+    return (from!==null)?{from:from,to:to}:null;
+  }
+  function aiDateWords(ms){ var d=new Date(ms); return d.getDate()+' '+AI_MONTHS[d.getMonth()]+' '+d.getFullYear()+' ('+d.getFullYear()+'-'+aiPad(d.getMonth()+1)+'-'+aiPad(d.getDate())+')'; }
+  function aiRangeWords(r){ if(!r) return ''; var end=Math.max(r.from,r.to-864e5); return 'дата: '+aiDateWords(r.from)+(end!==r.from?' — '+aiDateWords(end):''); }
   function aiCtxQuery(q){
     // расширение запроса последними сообщениями диалога (до 6), чтобы векторный поиск видел контекст
     try{
@@ -14360,6 +14406,8 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       if(!idx.items.length){ hist.push({role:'bot',text:EN?'Notes are empty — nothing to search.':'Заметки пусты — искать нечего.'}); save(); render(); return; }
       if(localAbort) throw new Error('aborted');
       var searchQ=aiCtxQuery(q);
+      var __dr=aiQueryDateRange(searchQ);
+      if(__dr){ var __rw=aiRangeWords(__dr); if(__rw) searchQ+=' '+__rw; }
       var qrows=await embedTexts([searchQ],'q');
       if(localAbort) throw new Error('aborted');
       var qv=qrows[0];
@@ -14370,7 +14418,18 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
         if(!idx.items[i].vec) continue;
         var c=cosL(qv,idx.items[i].vec);
         var _lx=lexScore(q,idx.items[i].text,idx.items[i].title);
-        if(c>0.15||_lx>=0.34){ scored.push({i:i,s:c*0.65+_lx*0.35,cos:c}); }
+        if(c>0.15||_lx>=0.34){
+          var _b=0;
+          if(__dr){
+            var _ds=aiDatesFor(idx.items[i]);
+            if(_ds.length){
+              var _hit=false;
+              for(var di=0;di<_ds.length;di++) if(_ds[di]>=__dr.from&&_ds[di]<__dr.to){ _hit=true; break; }
+              _b=_hit?0.25:-0.2;
+            }
+          }
+          scored.push({i:i,s:c*0.65+_lx*0.35+_b,cos:c});
+        }
       }
       scored.sort(function(a,b){return b.s-a.s;});
       var seen={},hits=[];
