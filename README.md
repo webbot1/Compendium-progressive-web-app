@@ -16,6 +16,8 @@
     - [5. Чертежный модуль (Аналог AutoCAD R13)](#5-чертежный-модуль-аналог-autocad-r13)
     - [6. Онлайн-аналитика OLAP (Куб)](#6-онлайн-аналитика-olap-куб)
   - [📅 Планировщик задач](#-планировщик-задач)
+  - [🤖 AI-ассистент](#-ai-ассистент)
+  - [📦 Офлайн-пакет и перенос данных](#-офлайн-пакет-и-перенос-данных)
   - [📖 Словарь терминов](#-словарь-терминов)
   - [🗄 Синхронизация по сети](#-синхронизация-по-сети)
 - **[English](#english)**
@@ -28,6 +30,8 @@
     - [5. Drawing Module (Early AutoCAD R13 Paradigm)](#5-drawing-module-early-autocad-r13-paradigm)
     - [6. OLAP - Online Analytics (Cube)](#6-olap---online-analytics-cube)
   - [📅 Task Scheduler](#-task-scheduler)
+  - [🤖 AI Assistant](#-ai-assistant)
+  - [📦 Offline Package & Data Transfer](#-offline-package--data-transfer)
   - [📖 Glossary of Terms](#-glossary-of-terms)
   - [🗄 Network Sync](#-network-sync)
 
@@ -35,7 +39,7 @@
 
 ## Русский
 
-**Компендиум** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему.
+**Компендиум** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему, AI-ассистент с семантическим поиском по заметкам.
 
 ### 🌐 Концепция и Доступность
 
@@ -332,6 +336,64 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 </details>
 
+### 🤖 AI-ассистент
+
+<details>
+<summary>Показать</summary>
+
+**AI-ассистент** — встроенный чат, который отвечает на вопросы по содержимому ваших заметок. Главный принцип — локальность: индексирование и поиск работают прямо в браузере, данные не покидают устройство, офлайн-режим полностью самодостаточен.
+
+Как это устроено:
+
+* **Индексирование:** заметки разбиваются на фрагменты, каждый фрагмент превращается в **эмбеддинг** — вектор, отражающий смысл текста. Индекс хранится в `IndexedDB` вместе с базой и переносится вместе с ней (экспорт/импорт базы, синхронизация с сервером).
+* **Семантический поиск:** вопрос пользователя тоже превращается в вектор, и по **косинусной близости** отбираются самые близкие по смыслу фрагменты заметок (топ-5). Поиск работает по смыслу, а не по совпадению слов: запрос «дефицит упаковки» найдёт заметку про «нехватку тары», даже если общих слов в них нет.
+* **Ответ:** найденные фрагменты и заметки возвращаются как результат — карточки со ссылками на источник. Генерация текста не выполняется: ответ — это найденные материалы, а не пересказ модели. Так работает retrieval-часть RAG-подхода (см. словарь) — формирование ответа из заметок целиком локально, без языковой модели.
+* **Приватность:** заметки и вопросы обрабатываются только на вашем устройстве — индексирование, поиск и формирование ответа полностью локальны, внешние сервисы не задействуются.
+
+#### О модели multilingual-e5-small
+
+Поиск по смыслу выполняет модель **multilingual-e5-small** — компактная модель текстовых эмбеддингов от Microsoft Research (репозиторий `intfloat/multilingual-e5-small`, лицензия MIT).
+
+* **Архитектура:** энкодер на основе **XLM-RoBERTa** — мультиязычной версии RoBERTa, обученной на корпусе CC-100 (около 2,5 ТБ текста) на 100 языках. У multilingual-e5-small — 12 трансформерных слоёв, скрытая размерность 384 (итоговый вектор — тоже 384-мерный), 12 голов внимания, словарь ~250 тыс. токенов, контекст до 512 токенов, около 118 млн параметров (~224 МБ весов).
+* **Обучение (два этапа):**
+  1. *Контрастное предобучение с «слабой разметкой»* — на ~5 млрд автоматически собранных текстовых пар (mC4, CC News, переводные пары NLLB, Wikipedia, Reddit, S2ORC, StackExchange и др.). Задача — сблизить векторы близких по смыслу текстов и отодвинуть далёкие (контрастная функция потерь InfoNCE).
+  2. *Дообучение на размеченных данных* — поисковые наборы (MS MARCO), NLI и другие задачи.
+* **Языки:** около 100, включая русский и английский; редкие языки могут работать хуже (модель делится ресурсами между языками).
+* **Нюансы применения:** входной текст размечается префиксом — `query: ` для запроса, `passage: ` для документов; итоговые векторы нормализуются, а сравнение выполняется по косинусной близости. Из-за низкой температуры при обучении значения сходства обычно лежат в диапазоне 0,7–1,0 — важен порядок результатов, а не абсолютные значения.
+* **В Компендиуме:** модель запускается прямо в браузере в формате ONNX (через ONNX Runtime Web), поэтому эмбеддинги считаются офлайн, без внешних сервисов и без установки Python.
+
+</details>
+
+### 📦 Офлайн-пакет и перенос данных
+
+<details>
+<summary>Показать</summary>
+
+**Экспорт базы данных** (кнопка **«Экспорт»** на сайдбаре) создаёт файл `zettelkasten-ГГГГ-ММ-ДД.json` со всем содержимым приложения:
+
+* **Заметки** — все текстовые и табличные: вместе с данными SQL-базы, формулами и заголовками колонок;
+* **SQL-запросы** — сохранённые запросы и последний введённый текст запроса;
+* **Дашборды и куб** — шаблоны дашбордов, сценарии OLAP, снимки куба и результаты сравнения снимков;
+* **Чертёж** — текущее состояние CAD-модуля;
+* **Напоминания и шаблоны заметок**;
+* **Индекс эмбеддингов AI-ассистента** (`aiCache`) — если индекс уже построен, он едет внутри файла базы: на новом устройстве семантический поиск заработает сразу, без переиндексации заметок.
+
+Кнопка **«Импорт»** восстанавливает из файла базы заметки и всё перечисленное, включая кеш эмбеддингов. Файл переносится на флешке или через облако — после импорта приложение работает с полными данными офлайн. Обратите внимание: раздел ТРИЗ при экспорте базы не сохраняется — выгружайте его отдельно в Word/TXT/Excel.
+
+**Отдельный перенос индекса поиска** — в шапке AI-ассистента есть кнопки ⬇ и ⬆: кеш эмбеддингов сохраняется в файл `compendium-ai-cache.json` и импортируется обратно (например, чтобы перенести или обновить индекс на другом устройстве без полного экспорта базы). Кнопка ⇅ синхронизирует кеш с сервером локальной сети.
+
+**Офлайн-пакет (кнопка 📦)** — один файл `compendium-offline-ГГГГ-ММ-ДД.pkg` со всеми офлайн-кешами приложения:
+
+* **Библиотеки** — SQL.js (SQL-движок), xlsx (импорт/экспорт Excel), transformers.js (модуль эмбеддингов);
+* **ONNX Runtime** — браузерный движок исполнения нейросети (файлы `.mjs` и `.wasm`);
+* **Файлы модели multilingual-e5-small** — чтобы эмбеддинги считались прямо на устройстве.
+
+Как это работает: на устройстве с интернетом нажмите **«Докачать всё (нужна сеть)»** — в кеш попадут свежие копии библиотек и модели, затем **«Экспортировать пакет»**. Пакет и `Compendium.html` кладутся на флешку; на новом устройстве открывается `Compendium.html`, пакет импортируется кнопкой ⬆ — и приложение полностью работает без интернета: заметки, SQL, куб, чертежи и семантический поиск по заметкам.
+
+Важно: пакет содержит только библиотеки и модель — заметки переносятся отдельно (Экспорт/Импорт базы, см. выше). При импорте пакета ассистент оживает без перезагрузки страницы. Окно пакета показывает диагностику — чего не хватает для полного офлайна (файлы модели, движок ONNX) — и умеет убирать файлы старой модели.
+
+</details>
+
 ### 📖 Словарь терминов
 
 <details>
@@ -358,6 +420,15 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 * **Node.js** — среда запуска JavaScript вне браузера; файл `server.js` поднимает локальный сервер синхронизации.
 * **Диаграмма Ганта** — горизонтальные полосы на оси времени, показывающие длительность и последовательность этапов.
 * **JSON** — универсальный текстовый формат обмена данными, одинаково читаемый человеком и программой.
+* **Эмбеддинг (вектор)** — числовое представление смысла текста: фрагмент превращается в вектор (например, длиной 384 числа), и близкие по смыслу тексты получают близкие векторы.
+* **Косинусная близость** — мера сходства векторов: угол между ними (1 — одинаковый смысл, 0 — unrelated). На ней построен семантический поиск AI-ассистента.
+* **Семантический поиск** — поиск по смыслу через эмбеддинги, в отличие от классического поиска по ключевым словам: совпадения слов не обязательны.
+* **multilingual-e5-small** — модель эмбеддингов от Microsoft Research (MIT): 118 млн параметров, 384-мерные векторы, ~100 языков, включая русский; см. раздел «AI-ассистент».
+* **XLM-RoBERTa** — мультиязычная версия модели RoBERTa (обучена на корпусе CC-100 на 100 языках); основа архитектуры multilingual-e5-small.
+* **Префиксы query/passage** — служебные метки, которые модель E5 требует перед текстом: `query: ` для запроса, `passage: ` для документа.
+* **ONNX / ONNX Runtime Web** — формат и среда исполнения нейросетевых моделей в браузере; благодаря им модель работает офлайн прямо на устройстве.
+* **RAG** (Retrieval-Augmented Generation) — схема «поиск + формирование ответа»: система находит релевантные фрагменты заметок и собирает из них ответ. В Компендиуме это работает целиком на устройстве, без языковой модели.
+* **LLM** (Large Language Model) — большая языковая модель: генеративная нейросеть, формирующая связный текст. Для работы Компендиума не требуется — ответ ассистента собирается из найденных фрагментов локально.
 
 </details>
 
@@ -372,7 +443,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 ## English
 
-**Compendium** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, and a CAD system.
+**Compendium** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, a CAD system, and an AI assistant with semantic search over your notes.
 
 ### 🌐 Concept & Accessibility
 
@@ -673,6 +744,64 @@ SELECT * FROM OLAP_DEFICIT;
 
 </details>
 
+### 🤖 AI Assistant
+
+<details>
+<summary>Show</summary>
+
+The **AI Assistant** is a built-in chat that answers questions based on the content of your notes. The guiding principle is locality: indexing and search run right in the browser, your data never leaves the device, and offline mode is fully self-sufficient.
+
+How it works:
+
+* **Indexing:** notes are split into fragments, and each fragment is turned into an **embedding** — a vector that reflects the meaning of the text. The index is stored in `IndexedDB` together with the database and travels with it (database export/import, server synchronization).
+* **Semantic search:** the user's question is also converted into a vector, and the most semantically similar note fragments are selected by **cosine similarity** (top-5). Search works by meaning, not by word matching: a query like "packaging shortage" will find a note about "lack of containers" even if the words don't match.
+* **Answer:** the found fragments and notes are returned as the result — cards with links to the source. No text generation is performed: the answer is the found material itself rather than a model-generated summary. This is the retrieval half of the RAG approach (see the glossary) — answer composition from your notes runs entirely locally, without a language model.
+* **Privacy:** notes and queries are processed only on your device — indexing, search, and answer composition are fully local, with no external services involved.
+
+#### About the multilingual-e5-small model
+
+Semantic search is powered by **multilingual-e5-small** — a compact text embedding model by Microsoft Research (`intfloat/multilingual-e5-small` repository, MIT license).
+
+* **Architecture:** an encoder based on **XLM-RoBERTa** — the multilingual version of RoBERTa, pretrained on the CC-100 corpus (~2.5 TB of text) in 100 languages. multilingual-e5-small has 12 transformer layers, a hidden size of 384 (the output embedding is 384-dimensional), 12 attention heads, a ~250K token vocabulary, a 512-token context window, and roughly 118M parameters (~224 MB of weights).
+* **Training (two stages):**
+  1. *Contrastive pre-training with weak supervision* — on ~5 billion automatically collected text pairs (mC4, CC News, NLLB translation pairs, Wikipedia, Reddit, S2ORC, StackExchange, etc.). The goal is to pull vectors of semantically similar texts together and push dissimilar ones apart (the InfoNCE contrastive loss).
+  2. *Supervised fine-tuning* — on labeled retrieval datasets (MS MARCO), NLI, and other tasks.
+* **Languages:** about 100, including Russian and English; low-resource languages may perform worse (the model shares its capacity across languages).
+* **Usage details:** the input text is prefixed — `query: ` for the query, `passage: ` for documents; the output vectors are normalized and compared via cosine similarity. Due to the low training temperature, similarity scores typically fall in the 0.7–1.0 range — what matters is the relative ranking of results, not the absolute values.
+* **In Compendium:** the model runs right in the browser in ONNX format (via ONNX Runtime Web), so embeddings are computed fully offline — no external services, no Python installation required.
+
+</details>
+
+### 📦 Offline Package & Data Transfer
+
+<details>
+<summary>Show</summary>
+
+**Database export** (the **"Export"** button on the sidebar) creates a `zettelkasten-YYYY-MM-DD.json` file with all the application's content:
+
+* **Notes** — all text and table notes: with SQL database data, formulas, and column headers;
+* **SQL queries** — saved queries and the last entered query text;
+* **Dashboards and cube** — dashboard templates, OLAP scenarios, cube snapshots, and snapshot comparison results;
+* **Drawing** — the current state of the CAD module;
+* **Reminders and note templates**;
+* **AI assistant embedding index** (`aiCache`) — if the index is already built, it travels inside the database file: on a new device, semantic search works right away, with no re-indexing of notes.
+
+The **"Import"** button restores the notes and everything listed above from the database file, including the embedding cache. The file can be carried on a flash drive or via cloud storage — after import, the app works offline with the full data. Note: the TRIZ module is not included in the database export — export it separately to Word/TXT/Excel.
+
+**Separate search index transfer** — the AI assistant header has ⬇ and ⬆ buttons: the embedding cache is saved to a `compendium-ai-cache.json` file and imported back (for example, to move or refresh the index on another device without a full database export). The ⇅ button syncs the cache with the local network server.
+
+**Offline package (📦 button)** — a single `compendium-offline-YYYY-MM-DD.pkg` file with all the app's offline caches:
+
+* **Libraries** — SQL.js (SQL engine), xlsx (Excel import/export), transformers.js (the embedding module);
+* **ONNX Runtime** — the browser-side neural network runtime (`.mjs` and `.wasm` files);
+* **multilingual-e5-small model files** — so embeddings are computed right on the device.
+
+How it works: on a device with internet, press **"Fetch all now (internet)"** — the cache picks up fresh copies of the libraries and the model, then press **"Export package"**. Put the package and `Compendium.html` on a flash drive; on the new device, open `Compendium.html` and import the package with the ⬆ button — the app then runs fully offline: notes, SQL, the cube, drawings, and semantic search over your notes.
+
+Important: the package contains only the libraries and the model — notes are transferred separately (database Export/Import, see above). After the package import, the assistant revives without a page reload. The package window shows diagnostics of what is missing for a full offline experience (model files, the ONNX engine) and can clean up old-model files.
+
+</details>
+
 ### 📖 Glossary of Terms
 
 <details>
@@ -699,6 +828,15 @@ SELECT * FROM OLAP_DEFICIT;
 * **Node.js** — a runtime for JavaScript outside the browser; the `server.js` file starts the local sync server.
 * **Gantt chart** — horizontal bars on a time axis showing the duration and sequence of stages.
 * **JSON** — a universal text format for exchanging data, readable by both humans and programs.
+* **Embedding (vector)** — a numeric representation of text meaning: a fragment becomes a vector (e.g., 384 numbers long), and semantically similar texts get similar vectors.
+* **Cosine similarity** — a measure of vector similarity: the angle between them (1 — same meaning, 0 — unrelated). Semantic search in the AI assistant is built on it.
+* **Semantic search** — search by meaning through embeddings, as opposed to classic keyword search: matching words are not required.
+* **multilingual-e5-small** — an embedding model by Microsoft Research (MIT): 118M parameters, 384-dimensional vectors, ~100 languages including Russian; see the "AI Assistant" section.
+* **XLM-RoBERTa** — the multilingual version of the RoBERTa model (trained on the CC-100 corpus in 100 languages); the architectural basis of multilingual-e5-small.
+* **query/passage prefixes** — service labels the E5 model requires before input text: `query: ` for the query, `passage: ` for the document.
+* **ONNX / ONNX Runtime Web** — a format and runtime for executing neural network models in the browser; this is what lets the model run offline right on the device.
+* **RAG** (Retrieval-Augmented Generation) — a "retrieval + answer composition" scheme: the system finds relevant note fragments and builds the answer from them. In Compendium this runs entirely on the device, without a language model.
+* **LLM** (Large Language Model) — a large language model: a generative neural network that composes coherent text. Not required for Compendium: the assistant assembles its answer from the retrieved fragments locally.
 
 </details>
 
