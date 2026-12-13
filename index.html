@@ -14352,27 +14352,114 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     if(!v){ v=aiExtractDates((it.title||'')+' '+(it.text||'')); __aiDateMemo[key]=v; }
     return v;
   }
+  function aiYearOfPhrase(q, base){
+    q=String(q||'').toLowerCase(); base=base||new Date().getFullYear();
+    if(/позапрошл[а-яё]*\s+год[а-яё]*/.test(q)) return base-2;
+    if(/прошлогодн[а-яё]*/.test(q)) return base-1;
+    if(/прош[её]дш[а-яё]*\s+год[а-яё]*/.test(q)) return base-1;
+    if(/прошл[а-яё]*\s+год[а-яё]*/.test(q)) return base-1;
+    if(/в\s+новом\s+году/.test(q)) return base+1;
+    if(/будущ[а-яё]*\s+год[а-яё]*/.test(q)) return base+1;
+    if(/следующ[а-яё]*\s+год[а-яё]*/.test(q)) return base+1;
+    if(/этого\s+года|в\s+этом\s+году|текущ[а-яё]*\s+год[а-яё]*|нынешн[а-яё]*\s+год[а-яё]*/.test(q)) return base;
+    return null;
+  }
   function aiQueryDateRange(q){
     q=String(q||'').toLowerCase();
     var t0=new Date(); t0.setHours(0,0,0,0);
     function D(n){ var d=new Date(t0); d.setDate(d.getDate()+n); return d.getTime(); }
     var from=null,to=null;
     function set(f,t2){ if(from===null||f<from) from=f; if(to===null||t2>to) to=t2; }
+    var m, __numY=null;
+    if(m=/\b(19\d{2}|20\d{2})\b/.exec(q)) __numY=+m[1];
+    var __yq=aiYearOfPhrase(q, t0.getFullYear());
+    var __yb=(__yq!=null)?__yq:(__numY!=null?__numY:t0.getFullYear());
+    var __mo=t0.getMonth();
     if(/послезавтра/.test(q)) set(D(2),D(3));
     else if(/завтра/.test(q)) set(D(1),D(2));
     if(/сегодня/.test(q)) set(t0.getTime(),t0.getTime()+864e5);
     if(/вчера/.test(q)) set(D(-1),D(0));
-    var m;
     if(m=/через\s+(\d+)\s+дн/.exec(q)){ var s=D(+m[1]); set(s,s+864e5); }
     if(m=/(\d+)\s+дн[яй]\s+назад/.exec(q)) set(D(-(+m[1])),D(0));
-    if(/на этой неделе|текущ(ей|ую) недел/.test(q)){ var wd=(t0.getDay()+6)%7; set(t0.getTime()-wd*864e5,D(7-wd)); }
-    if(/на прошлой неделе/.test(q)){ var wd2=(t0.getDay()+6)%7; set(t0.getTime()-(wd2+7)*864e5,D(-wd2)); }
-    if(/на следующей неделе/.test(q)){ var wd3=(t0.getDay()+6)%7; set(D(7-wd3),D(14-wd3)); }
-    if(/в этом месяце|этого месяца/.test(q)) set(new Date(t0.getFullYear(),t0.getMonth(),1).getTime(), new Date(t0.getFullYear(),t0.getMonth()+1,1).getTime());
-    if(/в следующем месяце/.test(q)) set(new Date(t0.getFullYear(),t0.getMonth()+1,1).getTime(), new Date(t0.getFullYear(),t0.getMonth()+2,1).getTime());
-    var abs=aiExtractDates(q);
-    if(abs.length) set(Math.min.apply(null,abs), Math.max.apply(null,abs)+864e5);
+    if(m=/(\d+)?\s*недел[юаяи]\s+назад/.exec(q)) set(D(-(m[1]?7*(+m[1]):7)),D(0));
+    if(m=/(\d+)?\s*месяц[а-яё]*\s+назад/.exec(q)){ var __mb=m[1]?+m[1]:1; set(new Date(t0.getFullYear(),__mo-__mb,1).getTime(), t0.getTime()+864e5); }
+    if(m=/(\d+)?\s*год[а-яё]*\s+назад/.exec(q)){ var __gb=m[1]?+m[1]:1; set(new Date(t0.getFullYear()-__gb,0,1).getTime(), t0.getTime()+864e5); }
+    var wd=(t0.getDay()+6)%7;
+    var __spanDone=false;
+    if(/(?:^|\s)(?:на\s+)?позапрошлой\s+недел/.test(q)) set(t0.getTime()-(wd+14)*864e5,D(-wd-7));
+    else if(/(?:^|\s)(?:на\s+)?(прошлой|прошедшей|минувшей|той)\s+недел/.test(q)) set(t0.getTime()-(wd+7)*864e5,D(-wd));
+    if(/(?:^|\s)(?:на\s+)?(эт(ой|у|а)|текущ(ей|ую|ая))\s+недел/.test(q)) set(t0.getTime()-wd*864e5,D(7-wd));
+    if(/(?:^|\s)(?:на\s+)?(следующей|будущей)\s+недел/.test(q)) set(D(7-wd),D(14-wd));
+    if(/в\s+(этом|текущем)\s+месяце|(?:^|\s)(этого|текущего)\s+месяца|(?:^|\s)(?:на\s+|в\s+)?(этот|текущий)\s+месяц/.test(q)) set(new Date(__yb,__mo,1).getTime(), new Date(__yb,__mo+1,1).getTime());
+    if(/в\s+(следующем|будущем)\s+месяце|(?:^|\s)(следующего|будущего)\s+месяца/.test(q)) set(new Date(__yb,__mo+1,1).getTime(), new Date(__yb,__mo+2,1).getTime());
+    if(/в\s+позапрошлом\s+месяце|(?:^|\s)позапрошлого\s+месяца|(?:^|\s)позапрошлый\s+месяц/.test(q)) set(new Date(__yb,__mo-2,1).getTime(), new Date(__yb,__mo-1,1).getTime());
+    else if(/в\s+прошлом\s+месяце|(?:^|\s)прошлого\s+месяца|(?:^|\s)прошлый\s+месяц/.test(q)) set(new Date(__yb,__mo-1,1).getTime(), new Date(__yb,__mo,1).getTime());
+    if(m=/(\d{1,2})\s*по\s+(\d{1,2})\s+([а-яё]{3,9})/.exec(q)){
+      var __smo=aiMonthOf(m[3]);
+      if(__smo){
+        var __sf=new Date(__yb,__smo-1,+m[1]).getTime(), __st=new Date(__yb,__smo-1,+m[2]).getTime()+864e5;
+        if(__st<=__sf) __st=new Date(__yb+1,__smo-1,+m[2]).getTime()+864e5;
+        set(__sf,__st); __spanDone=true;
+      }
+    }
+    if(!__spanDone){
+      if(m=/(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?\s+по\s+(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?/.exec(q)){
+        var __smo1=aiMonthOf(m[2]), __smo2=aiMonthOf(m[5]);
+        if(__smo1&&__smo2){
+          var __sy1=m[3]?+m[3]:__yb, __sy2=m[6]?+m[6]:__yb;
+          var __sf2=new Date(__sy1,__smo1-1,+m[1]).getTime(), __st2=new Date(__sy2,__smo2-1,+m[4]).getTime()+864e5;
+          if(__st2<=__sf2) __st2=new Date(__sy2+1,__smo2-1,+m[4]).getTime()+864e5;
+          set(__sf2,__st2); __spanDone=true;
+        }
+      }
+    }
+    if(!__spanDone){
+      if(m=/(\d{1,2})[.\/](\d{1,2})\s*по\s*(\d{1,2})[.\/](\d{1,2})/.exec(q)){
+        var __sf3=new Date(__yb,+m[2]-1,+m[1]).getTime(), __st3=new Date(__yb,+m[4]-1,+m[3]).getTime()+864e5;
+        if(__st3<=__sf3) __st3=new Date(__yb+1,+m[4]-1,+m[3]).getTime()+864e5;
+        set(__sf3,__st3); __spanDone=true;
+      }
+    }
+    if(!__spanDone){
+      var abs=aiExtractDates(q);
+      if(__yq!=null&&__yq!==t0.getFullYear()){
+        var __adj=[];
+        for(var __ai3=0;__ai3<abs.length;__ai3++){
+          var __dd=new Date(abs[__ai3]); __dd.setFullYear(__yq); __adj.push(__dd.getTime());
+        }
+        abs=__adj;
+      }
+      if(abs.length) set(Math.min.apply(null,abs), Math.max.apply(null,abs)+864e5);
+      if(!abs.length){
+        var __mst=['январ','феврал','март','апрел','ма[йея]','июн','июл','август','сентябр','октябр','ноябр','декабр'];
+        for(var __mi=0;__mi<__mst.length;__mi++){
+          if(new RegExp(__mst[__mi]).test(q)){ set(new Date(__yb,__mi,1).getTime(), new Date(__yb,__mi+1,1).getTime()); break; }
+        }
+      }
+    }
+    if(from===null){
+      if(__yq!=null) set(new Date(__yq,0,1).getTime(), new Date(__yq+1,0,1).getTime());
+      else if(__numY!=null&&__numY>=1970&&__numY<=2100) set(new Date(__numY,0,1).getTime(), new Date(__numY+1,0,1).getTime());
+    }
     return (from!==null)?{from:from,to:to}:null;
+  }
+  // ===== Статусы: распознавание запроса и бустинг (aifix7) =====
+  function aiStatusWords(st){
+    var parts=[];
+    for(var i=0;i<st.length;i++){ var s=STATUSES[st[i]]; if(s) parts.push(String(s.label).replace(/^[^A-Za-zА-Яа-яЁё]+/,'')); }
+    return parts.length?('статус: '+parts.join(', ')):'';
+  }
+  function aiQueryStatuses(q){
+    q=String(q||'').toLowerCase();
+    var neg=/(не\s+(сдела|законч|выполн|готов|заверш|делал|начат))|незаверш|незаконч|невыполн|недоделан|not\s+(done|finished|completed)|unfinished|incomplete/i.test(q);
+    var open=/(что\s+(нужно|надо|стоит|осталось|предстоит|ещё|еще)|осталось|предстоит|активные\s+(задач|дела)|открытые\s+(задач|вопросы)|\btodo\b|\bto-do\b|what\s+(needs?\s+to\s+be\s+done|is\s+left|remains))/i.test(q);
+    var prog=/(в\s+процессе|в\s+работе|делаю|начат|занимаюсь|in\s+progress|doing|wip)/i.test(q);
+    var done=/(что\s+(уже\s+)?(готово|сделано|выполнено|завершено))|что\s+сделал|готов[оы]|заверш|выполнен|закончен|сдела[лн]|completed|finished|\bdone\b|what\s+(have\s+i\s+)?done/i.test(q);
+    if(neg||open) return ['todo','inprogress'];
+    var st=[];
+    if(prog) st.push('inprogress');
+    if(done) st.push('done');
+    return st.length?st:null;
   }
   function aiDateWords(ms){ var d=new Date(ms); return d.getDate()+' '+AI_MONTHS[d.getMonth()]+' '+d.getFullYear()+' ('+d.getFullYear()+'-'+aiPad(d.getMonth()+1)+'-'+aiPad(d.getDate())+')'; }
   function aiRangeWords(r){ if(!r) return ''; var end=Math.max(r.from,r.to-864e5); return 'дата: '+aiDateWords(r.from)+(end!==r.from?' — '+aiDateWords(end):''); }
@@ -14410,8 +14497,11 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       if(!idx.items.length){ hist.push({role:'bot',text:EN?'Notes are empty — nothing to search.':'Заметки пусты — искать нечего.'}); save(); render(); return; }
       if(localAbort) throw new Error('aborted');
       var searchQ=aiCtxQuery(q);
-      var __dr=aiQueryDateRange(searchQ);
+      var __dr=aiQueryDateRange(q);
       if(__dr){ var __rw=aiRangeWords(__dr); if(__rw) searchQ+=' '+__rw; }
+      var __st=aiQueryStatuses(q);
+      if(__st&&__st.length){ var __sw=aiStatusWords(__st); if(__sw) searchQ+=' '+__sw; }
+      var __stMap=null;
       var qrows=await embedTexts([searchQ],'q');
       if(localAbort) throw new Error('aborted');
       var qv=qrows[0];
@@ -14423,7 +14513,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
         var c=cosL(qv,idx.items[i].vec);
         var _lx=lexScore(q,idx.items[i].text,idx.items[i].title);
         if(c>0.15||_lx>=0.34){
-          var _b=0;
+          var _b=0,_bs=0;
           if(__dr){
             var _ds=aiDatesFor(idx.items[i]);
             if(_ds.length){
@@ -14432,7 +14522,12 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
               _b=_hit?0.25:-0.2;
             }
           }
-          scored.push({i:i,s:c*0.65+_lx*0.35+_b,cos:c});
+          if(__st&&__st.length){
+            if(!__stMap){ __stMap={}; for(var __si=0;__si<notes.length;__si++){ var __sn=notes[__si]; if(__sn&&__sn.id) __stMap[__sn.id]=String(__sn.status||''); } }
+            var _nst=__stMap[idx.items[i].noteId]||'';
+            if(_nst) _bs+=(__st.indexOf(_nst)>=0)?0.25:-0.2;
+          }
+          scored.push({i:i,s:c*0.65+_lx*0.35+_b+_bs,cos:c});
         }
       }
       scored.sort(function(a,b){return b.s-a.s;});
