@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix11 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -14332,7 +14332,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   // ===== Даты: извлечение, мемоизация, бустинг =====
   var AI_MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-  function aiMonthOf(s){ s=String(s||'').toLowerCase(); var m={янв:1,фев:2,мар:3,апр:4,мае:5,мая:5,май:5,июн:6,июл:7,авг:8,сен:9,окт:10,ноя:11,дек:12}; return m[s.slice(0,3)]||0; }
+  function aiMonthOf(s){ s=String(s||'').toLowerCase(); var m={янв:1,фев:2,мар:3,апр:4,мае:5,мая:5,май:5,июн:6,июл:7,авг:8,сен:9,окт:10,ноя:11,дек:12,jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12}; return m[s.slice(0,3)]||0; }
   function aiPad(n){ return (n<10?'0':'')+n; }
   function aiExtractDates(text){
     var out=[], t=String(text||''), m;
@@ -14341,7 +14341,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     while(m=reN.exec(t)){ var y=+m[3]; if(y<100) y+=(y<50?2000:1900); push(y,+m[2],+m[1]); }
     var reI=/(\d{4})-(\d{2})-(\d{2})/g;
     while(m=reI.exec(t)) push(+m[1],+m[2],+m[3]);
-    var reW=/(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?/gi;
+    var reW=/(\d{1,2})\s+([а-яёa-z]{3,9})(?:\s+(\d{4}))?/gi;
     while(m=reW.exec(t)){ var mo=aiMonthOf(m[2]); if(mo) push(m[3]?+m[3]:new Date().getFullYear(),mo,+m[1]); }
     return out;
   }
@@ -14354,14 +14354,14 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   function aiYearOfPhrase(q, base){
     q=String(q||'').toLowerCase(); base=base||new Date().getFullYear();
-    if(/позапрошл[а-яё]*\s+год[а-яё]*/.test(q)) return base-2;
+    if(/позапрошл[а-яё]*\s+год[а-яё]*|year\s+before\s+last/.test(q)) return base-2;
     if(/прошлогодн[а-яё]*/.test(q)) return base-1;
     if(/прош[её]дш[а-яё]*\s+год[а-яё]*/.test(q)) return base-1;
-    if(/прошл[а-яё]*\s+год[а-яё]*/.test(q)) return base-1;
+    if(/прошл[а-яё]*\s+год[а-яё]*|\blast\s+year\b/.test(q)) return base-1;
     if(/в\s+новом\s+году/.test(q)) return base+1;
     if(/будущ[а-яё]*\s+год[а-яё]*/.test(q)) return base+1;
-    if(/следующ[а-яё]*\s+год[а-яё]*/.test(q)) return base+1;
-    if(/этого\s+года|в\s+этом\s+году|текущ[а-яё]*\s+год[а-яё]*|нынешн[а-яё]*\s+год[а-яё]*/.test(q)) return base;
+    if(/следующ[а-яё]*\s+год[а-яё]*|\bnext\s+year\b/.test(q)) return base+1;
+    if(/этого\s+года|в\s+этом\s+году|текущ[а-яё]*\s+год[а-яё]*|нынешн[а-яё]*\s+год[а-яё]*|\b(this|current)\s+year\b/.test(q)) return base;
     return null;
   }
   function aiQueryDateRange(q){
@@ -14375,26 +14375,31 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     var __yq=aiYearOfPhrase(q, t0.getFullYear());
     var __yb=(__yq!=null)?__yq:(__numY!=null?__numY:t0.getFullYear());
     var __mo=t0.getMonth();
-    if(/послезавтра/.test(q)) set(D(2),D(3));
-    else if(/завтра/.test(q)) set(D(1),D(2));
-    if(/сегодня/.test(q)) set(t0.getTime(),t0.getTime()+864e5);
-    if(/вчера/.test(q)) set(D(-1),D(0));
+    if(/послезавтра|day\s+after\s+tomorrow/.test(q)) set(D(2),D(3));
+    else if(/завтра|\btomorrow\b/.test(q)) set(D(1),D(2));
+    if(/сегодня|\btoday\b/.test(q)) set(t0.getTime(),t0.getTime()+864e5);
+    if(/вчера|\byesterday\b/.test(q)) set(D(-1),D(0));
     if(m=/через\s+(\d+)\s+дн/.exec(q)){ var s=D(+m[1]); set(s,s+864e5); }
-    if(m=/(\d+)\s+дн[яй]\s+назад/.exec(q)) set(D(-(+m[1])),D(0));
-    if(m=/(\d+)?\s*недел[юаяи]\s+назад/.exec(q)) set(D(-(m[1]?7*(+m[1]):7)),D(0));
+    if(m=/\bin\s+(\d+)\s+days?\b/.exec(q)){ var __sdE=D(+m[1]); set(__sdE,__sdE+864e5); }
+    if(m=/(\d+)\s+дн[а-яё]{0,3}\s+назад/.exec(q)) set(D(-(+m[1])),D(0));
+    if(m=/(\d+)\s+days?\s+ago\b/.exec(q)) set(D(-(+m[1])),D(0));
+    if(m=/(\d+)?\s*недел[а-яё]{0,2}\s+назад/.exec(q)) set(D(-(m[1]?7*(+m[1]):7)),D(0));
+    if(m=/(\d+)?\s*weeks?\s+ago\b/.exec(q)) set(D(-(m[1]?7*(+m[1]):7)),D(0));
     if(m=/(\d+)?\s*месяц[а-яё]*\s+назад/.exec(q)){ var __mb=m[1]?+m[1]:1; set(new Date(t0.getFullYear(),__mo-__mb,1).getTime(), t0.getTime()+864e5); }
+    if(m=/(\d+)?\s*months?\s+ago\b/.exec(q)){ var __mbE=m[1]?+m[1]:1; set(new Date(t0.getFullYear(),__mo-__mbE,1).getTime(), t0.getTime()+864e5); }
     if(m=/(\d+)?\s*год[а-яё]*\s+назад/.exec(q)){ var __gb=m[1]?+m[1]:1; set(new Date(t0.getFullYear()-__gb,0,1).getTime(), t0.getTime()+864e5); }
+    if(m=/(\d+)?\s*years?\s+ago\b/.exec(q)){ var __gbE=m[1]?+m[1]:1; set(new Date(t0.getFullYear()-__gbE,0,1).getTime(), t0.getTime()+864e5); }
     var wd=(t0.getDay()+6)%7;
     var __spanDone=false;
-    if(/(?:^|\s)(?:на\s+)?позапрошлой\s+недел/.test(q)) set(t0.getTime()-(wd+14)*864e5,D(-wd-7));
-    else if(/(?:^|\s)(?:на\s+)?(прошлой|прошедшей|минувшей|той)\s+недел/.test(q)) set(t0.getTime()-(wd+7)*864e5,D(-wd));
-    if(/(?:^|\s)(?:на\s+)?(эт(ой|у|а)|текущ(ей|ую|ая))\s+недел/.test(q)) set(t0.getTime()-wd*864e5,D(7-wd));
-    if(/(?:^|\s)(?:на\s+)?(следующей|будущей)\s+недел/.test(q)) set(D(7-wd),D(14-wd));
-    if(/в\s+(этом|текущем)\s+месяце|(?:^|\s)(этого|текущего)\s+месяца|(?:^|\s)(?:на\s+|в\s+)?(этот|текущий)\s+месяц/.test(q)) set(new Date(__yb,__mo,1).getTime(), new Date(__yb,__mo+1,1).getTime());
-    if(/в\s+(следующем|будущем)\s+месяце|(?:^|\s)(следующего|будущего)\s+месяца/.test(q)) set(new Date(__yb,__mo+1,1).getTime(), new Date(__yb,__mo+2,1).getTime());
-    if(/в\s+позапрошлом\s+месяце|(?:^|\s)позапрошлого\s+месяца|(?:^|\s)позапрошлый\s+месяц/.test(q)) set(new Date(__yb,__mo-2,1).getTime(), new Date(__yb,__mo-1,1).getTime());
-    else if(/в\s+прошлом\s+месяце|(?:^|\s)прошлого\s+месяца|(?:^|\s)прошлый\s+месяц/.test(q)) set(new Date(__yb,__mo-1,1).getTime(), new Date(__yb,__mo,1).getTime());
-    if(m=/(\d{1,2})\s*по\s+(\d{1,2})\s+([а-яё]{3,9})/.exec(q)){
+    if(/(?:^|\s)(?:на\s+)?позапрошлой\s+недел|week\s+before\s+last/.test(q)) set(t0.getTime()-(wd+14)*864e5,D(-wd-7));
+    else if(/(?:^|\s)(?:на\s+)?(прошлой|прошедшей|минувшей|той)\s+недел|\blast\s+week\b/.test(q)) set(t0.getTime()-(wd+7)*864e5,D(-wd));
+    if(/(?:^|\s)(?:на\s+)?(эт(ой|у|а)|текущ(ей|ую|ая))\s+недел|\b(this|current)\s+week\b/.test(q)) set(t0.getTime()-wd*864e5,D(7-wd));
+    if(/(?:^|\s)(?:на\s+)?(следующей|будущей)\s+недел|\bnext\s+week\b/.test(q)) set(D(7-wd),D(14-wd));
+    if(/в\s+(этом|текущем)\s+месяце|(?:^|\s)(этого|текущего)\s+месяца|(?:^|\s)(?:на\s+|в\s+)?(этот|текущий)\s+месяц|\b(this|current)\s+month\b/.test(q)) set(new Date(__yb,__mo,1).getTime(), new Date(__yb,__mo+1,1).getTime());
+    if(/в\s+(следующем|будущем)\s+месяце|(?:^|\s)(следующего|будущего)\s+месяца|\bnext\s+month\b/.test(q)) set(new Date(__yb,__mo+1,1).getTime(), new Date(__yb,__mo+2,1).getTime());
+    if(/в\s+позапрошлом\s+месяце|(?:^|\s)позапрошлого\s+месяца|(?:^|\s)позапрошлый\s+месяц|\bmonth\s+before\s+last\b/.test(q)) set(new Date(__yb,__mo-2,1).getTime(), new Date(__yb,__mo-1,1).getTime());
+    else if(/в\s+прошлом\s+месяце|(?:^|\s)прошлого\s+месяца|(?:^|\s)прошлый\s+месяц|\blast\s+month\b/.test(q)) set(new Date(__yb,__mo-1,1).getTime(), new Date(__yb,__mo,1).getTime());
+    if(m=/(\d{1,2})\s*(?:по|to)\s+(\d{1,2})\s+([а-яёa-z]{3,9})/.exec(q)){
       var __smo=aiMonthOf(m[3]);
       if(__smo){
         var __sf=new Date(__yb,__smo-1,+m[1]).getTime(), __st=new Date(__yb,__smo-1,+m[2]).getTime()+864e5;
@@ -14403,7 +14408,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       }
     }
     if(!__spanDone){
-      if(m=/(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?\s+по\s+(\d{1,2})\s+([а-яё]{3,9})(?:\s+(\d{4}))?/.exec(q)){
+      if(m=/(\d{1,2})\s+([а-яёa-z]{3,9})(?:\s+(\d{4}))?\s*(?:по|to)\s+(\d{1,2})\s+([а-яёa-z]{3,9})(?:\s+(\d{4}))?/.exec(q)){
         var __smo1=aiMonthOf(m[2]), __smo2=aiMonthOf(m[5]);
         if(__smo1&&__smo2){
           var __sy1=m[3]?+m[3]:__yb, __sy2=m[6]?+m[6]:__yb;
@@ -14431,7 +14436,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       }
       if(abs.length) set(Math.min.apply(null,abs), Math.max.apply(null,abs)+864e5);
       if(!abs.length){
-        var __mst=['январ','феврал','март','апрел','ма[йея]','июн','июл','август','сентябр','октябр','ноябр','декабр'];
+        var __mst=['январ|\\bjan(?:uary)?\\b','феврал|\\bfeb(?:ruary)?\\b','март|\\bmar(?:ch)?\\b','апрел|\\bapr(?:il)?\\b','ма[йея]|\\bmay\\b','июн|\\bjun(?:e)?\\b','июл|\\bjul(?:y)?\\b','август|\\baug(?:ust)?\\b','сентябр|\\bsep(?:t(?:ember)?)?\\b','октябр|\\boct(?:ober)?\\b','ноябр|\\bnov(?:ember)?\\b','декабр|\\bdec(?:ember)?\\b'];
         for(var __mi=0;__mi<__mst.length;__mi++){
           if(new RegExp(__mst[__mi]).test(q)){ set(new Date(__yb,__mi,1).getTime(), new Date(__yb,__mi+1,1).getTime()); break; }
         }
@@ -14445,9 +14450,13 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   // ===== Статусы: распознавание запроса и бустинг (aifix7) =====
   function aiStatusWords(st){
-    var parts=[];
-    for(var i=0;i<st.length;i++){ var s=STATUSES[st[i]]; if(s) parts.push(String(s.label).replace(/^[^A-Za-zА-Яа-яЁё]+/,'')); }
-    return parts.length?('статус: '+parts.join(', ')):'';
+    var parts=[], __pe=[];
+    var __stEN={todo:'todo',inprogress:'in progress',done:'done'};
+    for(var i=0;i<st.length;i++){
+      var s=STATUSES[st[i]];
+      if(s){ parts.push(String(s.label).replace(/^[^A-Za-zА-Яа-яЁё]+/,'')); if(__stEN[st[i]]) __pe.push(__stEN[st[i]]); }
+    }
+    return parts.length?('статус: '+parts.join(', ')+(__pe.length?' | status: '+__pe.join(', '):'')):'';
   }
   function aiQueryStatuses(q){
     q=String(q||'').toLowerCase();
