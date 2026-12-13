@@ -12,6 +12,7 @@
 <title>Compendium</title>
 <style>
 :root {
+  --ai-arrow:#111;
   --app-height: 100vh;
   /* macOS Light */
   --mac-bg: #ecedf0;
@@ -52,6 +53,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --mac-bg: #0a0a0c;
+  --ai-arrow:#fff;
   --mac-sidebar: rgba(22, 22, 26, 0.6);
   --mac-panel: rgba(24, 24, 28, 0.55);
   --mac-panel-solid: #111114;
@@ -755,8 +757,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 .ai-note-score{color:var(--text-secondary);font-size:12px;flex-shrink:0;}
 #ai-inputrow{display:flex;gap:6px;padding:10px;border-top:1px solid var(--border);align-items:flex-end;}
 #ai-input{flex:1;resize:none;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-panel);color:var(--text-main);padding:8px 10px;font-size:14px;font-family:inherit;}
-#ai-send,#ai-stop{border:none;border-radius:var(--radius-sm);background:var(--accent-light);color:var(--accent-text);padding:8px 14px;cursor:pointer;font-size:14px;}
-#ai-stop{background:var(--gray-light);color:var(--text-main);}
+#ai-send,#ai-stop{border:none;border-radius:var(--radius-sm);background:var(--accent-light);color:var(--ai-arrow,#111);padding:8px 14px;cursor:pointer;font-size:14px;}
 #ai-mode{border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;background:var(--bg-hover);color:var(--text-main);}
 #ai-mode.on{background:var(--accent-light);color:var(--accent-text);border-color:var(--accent);}
 
