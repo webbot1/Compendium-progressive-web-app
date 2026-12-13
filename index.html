@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53j -->
+<!-- Compendium build: planner53k7-offlinepkg11 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -922,7 +922,7 @@ try { applyDeviceMode(); } catch(e) {}
       <div class="sidebar-actions">
         <button id="export-btn">Экспорт</button>
         <button id="import-btn">Импорт</button>
-        <button id="import-excel-btn">📥 Excel</button>
+        <button id="import-excel-btn">📥 Excel</button><button id="pkg-side-btn" onclick="try{window.__pkgOpen()}catch(e){}">📦 Пакет</button>
         <button id="remind-btn">🔔 Напоминания</button>
         <input type="file" id="import-file" accept=".json" style="display:none">
         <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none">
@@ -1033,7 +1033,7 @@ try { applyDeviceMode(); } catch(e) {}
 
       <div id="ai-view" class="hidden">
   <div id="ai-panel">
-    <div id="ai-head"><div class="ai-head-row"><div id="ai-title">🤖 AI-ассистент</div><div id="ai-status" class="ai-status ready"><span class="ai-status-dot"></span><span id="ai-sub"></span></div></div><div class="ai-head-row ai-head-toolbar"><button id="ai-mode" title="Переключить режим">💬</button><button id="ai-cache-sync" class="ai-cache-btn" title="Синхронизировать кеш поиска с сервером">⇅</button><button id="ai-cache-export" class="ai-cache-btn" title="Экспортировать кеш поиска в файл">⬇</button><button id="ai-cache-import" class="ai-cache-btn" title="Импортировать кеш поиска из файла">⬆</button><input id="ai-cache-file" type="file" accept=".json,application/json" style="display:none"><button id="ai-clear" title="Очистить диалог">🗑</button></div></div>
+    <div id="ai-head"><div class="ai-head-row"><div id="ai-title">🤖 AI-ассистент</div><div id="ai-status" class="ai-status ready"><span class="ai-status-dot"></span><span id="ai-sub"></span></div></div><div class="ai-head-row ai-head-toolbar"><button id="ai-mode" title="Переключить режим">💬</button><button id="ai-cache-sync" class="ai-cache-btn" title="Синхронизировать кеш поиска с сервером">⇅</button><button id="ai-cache-export" class="ai-cache-btn" title="Экспортировать кеш поиска в файл">⬇</button><button id="ai-cache-import" class="ai-cache-btn" title="Импортировать кеш поиска из файла">⬆</button><input id="ai-cache-file" type="file" accept=".json,application/json" style="display:none"><button id="ai-pkg" class="ai-cache-btn" title="Офлайн-пакет: библиотеки и модель на другое устройство">📦</button><button id="ai-clear" title="Очистить диалог">🗑</button></div></div>
     <div id="ai-msgs"></div>
     <div id="ai-inputrow">
       <textarea id="ai-input" rows="2" placeholder="Спросите что-нибудь по заметкам…"></textarea>
@@ -6358,6 +6358,9 @@ async function exportData() {
     var olds = document.querySelectorAll ? document.querySelectorAll('div[data-exp-overlay="1"]') : [];
     for (var oi = 0; oi < olds.length; oi++) { try { if (olds[oi].remove) olds[oi].remove(); } catch (oiE) {} }
     var fname = 'zettelkasten-' + new Date().toISOString().slice(0,10) + '.json';
+    // ai-cache: кеш индекса эмбеддингов едет вместе с базой (aiCache/ null, если индекс ещё не строился)
+    var __aiCacheStr = 'null';
+    try { if (typeof window.aiCacheBundle === 'function') { var __aiCacheObj = await window.aiCacheBundle(); if (__aiCacheObj) __aiCacheStr = JSON.stringify(__aiCacheObj); } } catch (eAIC) {}
     overlay = document.createElement('div');
     overlay.setAttribute('data-exp-overlay', '1');
     overlay.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:8px;padding:10px 14px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.12);color:#1d1d1f;max-width:92vw;line-height:1.6';
@@ -6471,6 +6474,7 @@ async function exportData() {
     await emit(',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : [], null, 2));
     await emit(',\n  "templates": ' + reind(JSON.stringify(templates, null, 2), 2));
     await emit(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
+    await emit(',\n  "aiCache": ' + __aiCacheStr);
     await emit('\n}');
       await writer.close(); writer = null;
       omsg('Экспорт: готово, ' + count + ' заметок — ' + fname);
@@ -6503,6 +6507,7 @@ async function exportData() {
       c.push(',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : [], null, 2));
       c.push(',\n  "templates": ' + reind2(JSON.stringify(templates, null, 2), 2));
       c.push(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
+      c.push(',\n  "aiCache": ' + __aiCacheStr);
       c.push('\n}');
       return c;
     }
@@ -6667,6 +6672,7 @@ async function importData(file) {
     importedDashes = imported.dashboards || [];
     importedTpls = imported.templates || [];
     importedRems = imported.reminders || [];
+    var importedAI = imported.aiCache || null;
   } else {
     alert('Файл должен содержать массив заметок или объект экспорта');
     return;
@@ -6781,6 +6787,9 @@ async function importData(file) {
     kvSave('sql-last-input', importedSqlInput);
     var sqlEl = document.getElementById('sql-input');
     if (sqlEl) sqlEl.value = importedSqlInput;
+  }
+  if (importedAI && typeof window.aiCacheImport === 'function') {
+    try { await window.aiCacheImport(new Blob([JSON.stringify(importedAI)], { type: 'application/json' })); logAction('импорт', 'кеш эмбеддингов: ' + (importedAI.itemsCount || 'фрагменты')); } catch (eAiImp) {}
   }
   renderSidebar();
   if (notes.length > 0) openNote(notes[0].id);
@@ -13819,13 +13828,24 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   function loadTransformers(){
     if(!trMod){
       localSub(EN?'Loading transformers.js…':'Загружаю transformers.js…');
-      trMod=import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5');
+      trMod=cdnCacheGet(PKG_MOD_URL).then(function(txt){
+        if(txt&&typeof txt==='string'){
+          try{ return import(URL.createObjectURL(new Blob([txt],{type:'text/javascript'}))); }
+          catch(eB){}
+        }
+        return import(PKG_MOD_URL);
+      }).catch(function(){ return import(PKG_MOD_URL); }).catch(function(eT){ trMod=null; throw eT; }); /*FIX: упавшую загрузку не кешируем — следующая попытка повторит её*/
     }
     return trMod;
   }
+  var pkgWarmTried=false;
   async function getPipe(){ // запасной путь: модель считается прямо в окне, если воркер не поднялся
     if(localEmb) return localEmb;
+    if(!pkgWarmTried&&navigator.onLine){ pkgWarmTried=true; try{ await Promise.race([pkgWarm(),new Promise(function(r){ setTimeout(r,30000); })]); }catch(eWarm){} }
+    try{ await aiOrtImportMapEnsure(); }catch(eIM0){}
     var tr=await loadTransformers();
+    var ortWas=await aiOrtApply(tr);
+    try{ if(!('caches' in window)) tr.env.useBrowserCache=false; }catch(eU){}
     var M=curM(), attempts=[];
     if(location.protocol!=='file:'){
       attempts.push({path:location.origin+'/ai-models/',dtype:M.dtype});
@@ -13833,27 +13853,53 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     }
     attempts.push({path:null,dtype:M.dtype});
     if(M.dtype2&&M.dtype2!==M.dtype) attempts.push({path:null,dtype:M.dtype2});
-    for(var a=0;a<attempts.length;a++){
-      try{
-        tr.env.allowLocalModels=!!attempts[a].path;
-        tr.env.allowRemoteModels=!attempts[a].path;
-        if(attempts[a].path) tr.env.localModelPath=attempts[a].path;
-        localEmb=await tr.pipeline('feature-extraction',M.id,{dtype:attempts[a].dtype,progress_callback:function(p){
-          if(p&&p.status==='progress'&&p.total) localSub((EN?'Loading model: ':'Загрузка модели: ')+Math.round((p.loaded||0)/p.total*100)+'%');
-        }});
-        return localEmb;
-      }catch(e){}
+    var runLoop=async function(){
+      for(var a=0;a<attempts.length;a++){
+        try{ await aiOrtApply(tr); }catch(eO){}
+        try{
+          tr.env.allowLocalModels=!!attempts[a].path;
+          tr.env.allowRemoteModels=!attempts[a].path;
+          if(attempts[a].path) tr.env.localModelPath=attempts[a].path;
+          localEmb=await tr.pipeline('feature-extraction',M.id,{dtype:attempts[a].dtype,progress_callback:function(p){
+            if(p&&p.status==='progress'&&p.total) localSub((EN?'Loading model: ':'Загрузка модели: ')+Math.round((p.loaded||0)/p.total*100)+'%');
+          }});
+          return localEmb;
+        }catch(e){ try{ window.__aiLastErr='getPipe['+a+']: '+String(e&&e.message||e); }catch(e1){} }
+      }
+      return null;
+    };
+    var got=await runLoop();
+    if(!got&&ortWas&&navigator.onLine){ // откат к CDN имеет смысл только при сети
+      try{ tr.env.backends.onnx.wasm.wasmPaths=PKG_ORT_PREFIX; }catch(eR){}
+      got=await runLoop();
     }
-    curModelId=AI_FALLBACK;
-    tr.env.allowLocalModels=false; tr.env.allowRemoteModels=true;
-    localSub(EN?'Loading model from CDN (one time)…':'Загружаю модель с CDN (один раз)…');
-    localEmb=await tr.pipeline('feature-extraction',AI_FALLBACK,{dtype:'q8'});
+    if(!got&&!navigator.onLine){
+      var ortP=null; try{ ortP=await pkgOrtPair(); }catch(eOrtP){}
+      throw new Error(ortP
+        ?'офлайн: ORT-движок в кеше есть, но модель не загрузилась — откройте 📦 Пакет и проверьте файлы модели'
+        :'офлайн: в офлайн-кеше нет ORT-движка (ort-wasm *.mjs + *.wasm) — дайте приложению один раз поработать при интернете (файлы скачаются автоматически) или импортируйте 📦 пакет');
+    }
+    if(!got){
+      curModelId=AI_FALLBACK;
+      tr.env.allowLocalModels=false; tr.env.allowRemoteModels=true;
+      localSub(EN?'Loading model from CDN (one time)…':'Загружаю модель с CDN (один раз)…');
+      localEmb=await tr.pipeline('feature-extraction',AI_FALLBACK,{dtype:'q8'});
+    }
     return localEmb;
   }
   // ===================== Web Worker: эмбеддинги в отдельном потоке =====================
   var AI_WORKER_SRC=[
     "const CDN='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5';",
-    "var pipe=null, ready=false, pend=[];",
+    // --- fetch-перехватчик: файлы модели отдаём из IndexedDB (офлайн-пакет) ---
+    "var __dbP=null,MODEL_RE=/huggingface\\.co|hf\\.co|cdn-lfs|\\/ai-models\\/|ort-wasm|cdn\\.jsdelivr\\.net\\/npm\\/@huggingface\\/transformers//;",
+    "function dbOpen(){ if(__dbP) return __dbP; __dbP=new Promise(function(res){ try{ var rq=indexedDB.open('compendium-cdn',1); rq.onupgradeneeded=function(){ try{ rq.result.createObjectStore('lib'); }catch(e0){} }; rq.onsuccess=function(){ res(rq.result); }; rq.onerror=function(){ res(null); }; }catch(e){ res(null); } }); return __dbP; }",
+    "function dbGet(u){ return dbOpen().then(function(db){ if(!db) return null; return new Promise(function(res){ try{ var rq=db.transaction('lib','readonly').objectStore('lib').get(u); rq.onsuccess=function(){ res(rq.result||null); }; rq.onerror=function(){ res(null); }; }catch(e){ res(null); } }); }); }",
+    "function dbFindName(fn,strict){ return dbOpen().then(function(db){ if(!db) return null; return new Promise(function(res){ var out=null; try{ var rq=db.transaction('lib','readonly').objectStore('lib').openCursor(); rq.onsuccess=function(e){ var c=e.target.result; if(!c){ res(out); return; } var k=String(c.key||''); if(k.split('/').pop().split('?')[0]===fn){ if(strict&&k.indexOf('multilingual-e5-small')<0){ c.continue(); return; } if(!strict&&/embeddinggemma/i.test(k)){ c.continue(); return; } out=k; res(out); return; } c.continue(); }; rq.onerror=function(){ res(out); }; }catch(e){ res(out); } }); }); }",
+    "function toBlob(v){ return v instanceof Blob?v:new Blob([v]); }",
+    "var __of=self.fetch.bind(self);",
+    "function __netLog(u){ try{ if(/ort-wasm/i.test(u)) console.warn('шаг: загрузка wasm из воркера — запрос ушёл в CDN: '+u); }catch(e){} }",
+    "self.fetch=function(input,init){ try{ var u=(typeof input==='string')?input:(input&&input.url)||''; if(MODEL_RE.test(u)){ return dbGet(u).then(function(v){ if(v!=null){ try{ return __of(URL.createObjectURL(toBlob(v)),init); }catch(e){} } return dbFindName(u.split('/').pop().split('?')[0],true).then(function(k){ if(k) return k; return dbFindName(u.split('/').pop().split('?')[0],false); }).then(function(k2){ if(!k2){ __netLog(u); return __of(input,init); } return dbGet(k2).then(function(v2){ if(v2!=null){ try{ return __of(URL.createObjectURL(toBlob(v2)),init); }catch(e2){} } __netLog(u); return __of(input,init); }); }); }); } if(/ort-wasm/i.test(u)) __netLog(u); }catch(e){} return __of(input,init); };",
+    "var pipe=null, ready=false, pend=[], PKG=null;",
     "function runEmbed(m){",
     "  var pre=m.kind==='q'?(m.qPrefix||''):(m.dPrefix||'');",
     "  var texts=m.texts.map(function(t){return pre+t;});",
@@ -13863,10 +13909,43 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     "    self.postMessage({type:'vectors',id:m.id,vectors:arr});",
     "  }).catch(function(err){ self.postMessage({type:'error',id:m.id,error:String(err&&err.message||err)}); });",
     "}",
+    "var __ortBlobP=null;",
+    "function ortBlobRelease(oldP){ if(oldP&&oldP.mjs&&oldP.wasm){ try{ URL.revokeObjectURL(oldP.mjs); }catch(eR1){} try{ URL.revokeObjectURL(oldP.wasm); }catch(eR2){} } }",
+    "async function ortBlobPair(key){ // пара ORT из IndexedDB: свои blob-ссылки внутри воркера — без CDN-ключей в wasmPaths",
+    "  if(__ortBlobP&&__ortBlobP.key===key) return __ortBlobP;",
+    "  var mjs=key, wasm=key.replace(/\\.mjs$/i,'.wasm');",
+    "  var mv=await dbGet(mjs), wv=await dbGet(wasm);",
+    "  var wu=(wv&&wv.byteLength>=1048576)?new Uint8Array(wv):null;",
+    "  if(!(typeof mv==='string'&&mv&&mv.length>=8192&&mv.trim().charAt(0)!=='<'&&wu&&wu[0]===0&&wu[1]===0x61&&wu[2]===0x73&&wu[3]===0x6D)) return null;",
+    "  var oldP=__ortBlobP;",
+    "  __ortBlobP={key:key,mjs:URL.createObjectURL(new Blob([mv],{type:'text/javascript'})),wasm:URL.createObjectURL(new Blob([wv],{type:'application/wasm'})),bin:wv};",
+    "  ortBlobRelease(oldP);",
+    "  return __ortBlobP;",
+    "}",
+    "function ortScan(){ return dbOpen().then(function(db){ if(!db) return []; return new Promise(function(res){ var keys=[]; try{ var rq=db.transaction('lib','readonly').objectStore('lib').openCursor(); rq.onsuccess=function(e){ var c=e.target.result; if(!c){ res(keys); return; } var k=String(c.key||''); if(/ort-wasm.*\\.mjs$/i.test(k)) keys.push(k); c.continue(); }; rq.onerror=function(){ res(keys); }; }catch(e){ res(keys); } }); }); }",
+    "async function ortApply(tr){",
+    "  var applyPair=async function(p){ try{ if(!p) return false; if(p.prefix){ tr.env.backends.onnx.wasm.wasmPaths=p.prefix; return true; } if(!p.mjs||!p.wasm) return false; tr.env.backends.onnx.wasm.wasmPaths={mjs:p.mjs,wasm:p.wasm}; try{ var wb=p.bin; if(wb&&wb.byteLength>=1048576) tr.env.backends.onnx.wasm.wasmBinary=wb; }catch(e2){} return true; }catch(e){} return false; };",
+    "  try{ if(PKG&&PKG.mjs&&PKG.wasm){ if(await applyPair(PKG)) return; } }catch(e){}",
+    "  try{ var stems=['ort-wasm-simd-threaded.jsep','ort-wasm-simd-threaded','ort-wasm-simd','ort-wasm'];",
+    "    var keys=await ortScan();",
+    "    if(keys&&keys.length){",
+    "      var cands=[];",
+    "      for(var i=0;i<stems.length;i++) for(var j=0;j<keys.length;j++) if(keys[j].indexOf(stems[i])>=0){ cands.push(keys[j]); break; }",
+    "      for(var k2=0;k2<keys.length;k2++) if(cands.indexOf(keys[k2])<0) cands.push(keys[k2]);",
+    "      for(var c3=0;c3<cands.length;c3++){",
+    "        try{ var bp=await ortBlobPair(cands[c3]); if(bp&&await applyPair(bp)) return; }catch(e2){}",
+    "      }",
+    "    }",
+    "  }catch(e){}",
+    "}",
     "self.onmessage=function(e){",
     "  var m=e.data;",
+    "  if(m.type==='pkg'){ PKG=m.pkg||null; return; }",
     "  if(m.type==='init'){",
-    "    import(CDN).then(function(tr){",
+    "    var modP=(PKG&&PKG.mod)?import(PKG.mod).catch(function(eImp){ try{ console.warn('шаг: импорт transformers.js — откат blob на CDN, ошибка: '+(eImp&&eImp.message||eImp)); }catch(eL){} return import(CDN); }):import(CDN);",
+    "    modP.then(function(tr){",
+    "      try{ if(!('caches' in self)) tr.env.useBrowserCache=false; }catch(eC){}",
+    "      return ortApply(tr).then(function(){",
     "      var loadOne=function(model,path,dtype){",
     "        tr.env.allowLocalModels=!!path;",
     "        tr.env.allowRemoteModels=!path;",
@@ -13880,6 +13959,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     "        .catch(function(){ return loadOne(m.model,null,m.dtype2); })",
     "        .catch(function(){ return loadOne(m.fallbackModel,null,'q8').then(function(p){ self.postMessage({type:'fallback',model:m.fallbackModel}); return p; }); });",
     "      return chain;",
+    "      });",
     "    }).then(function(p){ pipe=p; ready=true; self.postMessage({type:'ready'}); for(var i=0;i<pend.length;i++) runEmbed(pend[i]); pend=[]; })",
     "      .catch(function(err){ self.postMessage({type:'error',error:String(err&&err.message||err),fatal:true}); });",
     "  } else if(m.type==='embed'){ if(ready) runEmbed(m); else pend.push(m); }",
@@ -13929,8 +14009,28 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     aiWorkerWait.loadCb=function(pct){ localSub((EN?'Loading model ':'Загрузка модели ')+curM().name+': '+pct+'%'); };
     var M=curM();
     var fromCdn=(location.protocol==='file:');
-    aiWorker.postMessage({type:'init',model:M.id,path:fromCdn?null:location.origin+'/ai-models/',dtype:M.dtype,dtype2:M.dtype2||null,fallbackModel:AI_FALLBACK});
-    aiWorkerReadyP=new Promise(function(res,rej){ aiWorkerWait.ready=res; aiWorkerWait.readyRej=rej; });
+    function sendInit(){ try{ aiWorker.postMessage({type:'init',model:M.id,path:fromCdn?null:location.origin+'/ai-models/',dtype:M.dtype,dtype2:M.dtype2||null,fallbackModel:AI_FALLBACK}); }catch(eS){} }
+    // офлайн-пакет отдаём воркеру до init (в офлайне это быстрая выборка из IndexedDB),
+    // но ждём не дольше 3 с — затем init уходит в любом случае
+    var pkgP=aiPkgEnsure().catch(function(){ return null; });
+    /*FIX: офлайн ожидание пакета — без 3-секундного лимита (он защищал только от зависшего CDN при сети)*/
+    var pkgWait=(navigator.onLine?Promise.race([pkgP,new Promise(function(r){ setTimeout(r,3000); })]):pkgP);
+    pkgWait.then(function(p){
+      if(p&&aiWorker){ try{ aiWorker.postMessage({type:'pkg',pkg:p}); }catch(eP){} }
+    }).then(function(){ sendInit(); }).catch(function(){ sendInit(); });
+    // автопрогрев офлайн-кеша идёт параллельно с тайм-аутом 30 с:
+    // зависший или медленный CDN больше не блокирует запуск модели
+    var warmP=(navigator.onLine?Promise.race([pkgWarm(),new Promise(function(r){ setTimeout(r,30000); })]):Promise.resolve(null));
+    warmP.catch(function(){ return null; }).then(function(){ return aiPkgEnsure(); }).then(function(p){
+      if(p&&aiWorker){ try{ aiWorker.postMessage({type:'pkg',pkg:p}); }catch(eP2){} }
+    }).catch(function(){});
+    aiWorkerReadyP=new Promise(function(res,rej){
+      aiWorkerWait.ready=res; aiWorkerWait.readyRej=rej;
+      // тайм-аут готовности: если воркер молчит 3 минуты — включается запасной путь getPipe
+      setTimeout(function(){
+        if(aiWorkerWait.ready===res){ try{ rej(new Error('тайм-аут запуска модели в воркере (3 мин) — переключаюсь на загрузку в основном потоке')); }catch(eT){} }
+      },180000);
+    });
     return aiWorkerReadyP;
   }
   async function embViaWorker(texts,kind){
@@ -14055,6 +14155,8 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     else localSub(EN?'Cache: nothing to exchange':'Кеш: обменивать нечего');
   }
   window.aiCacheSync=aiCacheSync;
+  window.aiCacheBundle=aiCacheBundle;
+  window.aiCacheImport=aiCacheImport;
   function noteTextLocal(n){
     var parts=[];
     if(n.isTableNote){ parts.push(n.title||''); (n.columns||[]).forEach(function(c){parts.push(c);}); (n.rows||[]).forEach(function(r){ (r||[]).forEach(function(c){parts.push(c);}); }); }
@@ -14087,7 +14189,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     var M=curM();
     var pre=kind==='q'?M.qPrefix:M.dPrefix;
     if(!aiWorkerDead){
-      try{ return await embViaWorker(texts,kind); }catch(eW){ if(eW&&eW.message==='aborted') throw eW; }
+      try{ return await embViaWorker(texts,kind); }catch(eW){ if(eW&&eW.message==='aborted') throw eW; try{ window.__aiLastErr='воркер: '+String(eW&&eW.message||eW); }catch(e1){} }
     }
     try{
       var pipe=await getPipe();
@@ -14286,7 +14388,20 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     }catch(e){
       if(e&&e.message==='aborted'){ hist.push({role:'bot',text:EN?'Stopped':'Остановлено'}); save(); render(); }
       else{
-        var t=(EN?'Could not load the local model. First launch needs internet (or host the model files next to the app). ':'Не удалось загрузить локальную модель. Первый запуск требует интернета (или разместите файлы модели рядом с приложением). ')+(e&&e.message?e.message:'');
+        var diag='';
+        try{
+          var dl=await pkgDiagList();
+          var e5need=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'];
+          var e5d=dl.filter(function(x){ return x.cls==='e5'; });
+          var names={}; e5d.forEach(function(x){ names[x.name]=x.sz; });
+          var parts=[];
+          for(var pi=0;pi<e5need.length;pi++) parts.push((names[e5need[pi]]?'✅':'⬜')+' '+e5need[pi]+(names[e5need[pi]]?' ('+pkgMb(names[e5need[pi]])+' МБ)':''));
+          var gem=dl.filter(function(x){ return x.cls==='gemma'; });
+          diag=' ['+parts.join(', ')
+            +(gem.length?((EN?' | old gemma files: ':' | файлы старой модели gemma: ')+gem.length):'')
+            +(window.__aiLastErr?((EN?' | reason: ':' | причина: ')+window.__aiLastErr):'')+']';
+        }catch(eD){}
+        var t=(EN?'Could not load the local model. First launch needs internet (or host the model files next to the app). ':'Не удалось загрузить локальную модель. Первый запуск требует интернета (или разместите файлы модели рядом с приложением). ')+(e&&e.message?e.message:'')+diag;
         hist.push({role:'bot',text:t}); save(); render();
       }
     }finally{
@@ -14315,6 +14430,665 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   if(cBtnE) cBtnE.addEventListener('click',aiCacheDownload);
   if(cBtnI&&cFile){ cBtnI.addEventListener('click',function(){ cFile.click(); }); cFile.addEventListener('change',function(){ if(cFile.files&&cFile.files[0]) aiCacheImport(cFile.files[0]); cFile.value=''; }); }
   if(cBtnS) cBtnS.addEventListener('click',function(){ aiCacheSync(true); });
+    var pkgBtnAi=document.getElementById('ai-pkg');
+    if(pkgBtnAi) pkgBtnAi.addEventListener('click',pkgOpenDialog);
+  // ===================== Офлайн-пакет: перенос кешей на другое устройство =====================
+  var PKG_MOD_URL='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5';
+  var PKG_ORT_PREFIX='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/';
+  var PKG_ORT_STEMS=['ort-wasm-simd-threaded.jsep','ort-wasm-simd-threaded','ort-wasm-simd','ort-wasm'];
+  var PKG_MAGIC='CMPDPKG1';
+  var aiPkgInfo=null;
+  // офлайн-отдача файлов модели из IndexedDB: перехватываем адреса HF/ai-models
+  var AI_MODEL_RE=/huggingface\.co|hf\.co|cdn-lfs|\/ai-models\/|ort-wasm|cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers/, aiMainFetchPatched=false;
+  var AI_MODEL_HINT='multilingual-e5-small'; // модель, которой отдаём предпочтение при поиске по имени
+  function aiMainFindKey(db,fn,strict){
+    return new Promise(function(res){
+      var found=null;
+      try{
+        var rq=db.transaction('lib','readonly').objectStore('lib').openCursor();
+        rq.onsuccess=function(e){ var c=e.target.result; if(!c){ res(found); return; }
+          var k=String(c.key||'');
+          if(k.split('/').pop().split('?')[0]===fn){
+            if(strict && k.indexOf(AI_MODEL_HINT)<0){ c.continue(); return; } // 1-й проход: только файлы текущей модели
+            if(!strict && /embeddinggemma/i.test(k)){ c.continue(); return; } // 2-й проход: не подхватываем остатки старой модели
+            found=k; res(found); return;
+          }
+          c.continue();
+        };
+        rq.onerror=function(){ res(found); };
+      }catch(e){ res(found); }
+    });
+  }
+  function aiMainFetchPatch(){
+    if(aiMainFetchPatched) return; aiMainFetchPatched=true;
+    var of=window.fetch.bind(window);
+    window.fetch=function(input,init){
+      try{
+        var u=(typeof input==='string')?input:(input&&input.url)||'';
+        if(AI_MODEL_RE.test(u)){
+          var fn=u.split('/').pop().split('?')[0];
+          return cdnCacheGet(u).then(function(v){
+            if(v!=null){ try{ return of(URL.createObjectURL(v instanceof Blob?v:new Blob([v])),init); }catch(e){} }
+            // файл по точному URL не найден — ищем по имени в кеше (в двух проходах)
+            return cdnDb().then(function(db){
+              if(!db) return null;
+              return aiMainFindKey(db,fn,true).then(function(k){ if(k) return k; return aiMainFindKey(db,fn,false); });
+            }).then(function(k2){
+              if(!k2) return of(input,init); // промах — честный сетевой запрос
+              return cdnCacheGet(k2).then(function(v2){
+                if(v2!=null){ try{ return of(URL.createObjectURL(v2 instanceof Blob?v2:new Blob([v2])),init); }catch(e2){} }
+                return of(input,init);
+              });
+            });
+          });
+        }
+      }catch(e){}
+      return of(input,init);
+    };
+  }
+  aiMainFetchPatch();
+
+  function pkgMb(n){ return (n/1048576).toFixed(1); }
+  function pkgEnc(s){ return new TextEncoder().encode(s); }
+  // валидация ORT-пары по содержимому: прежнее «строка есть + байты есть» пропускало битые файлы
+  function ortMjsOk(m){ if(typeof m!=='string') return false; if(m.length<8192) return false; var s=m.replace(/^\s+/,''); return s.charAt(0)!=='<'; }
+  function ortWasmOk(w){ try{ if(!w||!w.byteLength||w.byteLength<1048576) return false; var u=new Uint8Array(w); return u[0]===0&&u[1]===0x61&&u[2]===0x73&&u[3]===0x6D; }catch(e){ return false; } }
+  function ortPairFilesOk(m,w){ return ortMjsOk(m)&&ortWasmOk(w); }
+  function ortPairWhy(m,w){
+    if(!ortMjsOk(m)) return '.mjs пуст/бит ('+(typeof m==='string'?m.length:0)+' Б, нужно не меньше 8 КБ и не HTML)';
+    if(!ortWasmOk(w)) return '.wasm пуст/бит ('+(w&&w.byteLength?w.byteLength:0)+' Б, нужно не меньше 1 МБ и сигнатура wasm)';
+    return null;
+  }
+  function pkgOrtPairRead(){ try{ var p=JSON.parse(localStorage.getItem('ai_ort_pair')||'null'); if(p&&p.mjs&&p.wasm) return p; }catch(e){} return null; }
+
+  // восстановление ORT-пары сканом кеша: файлы есть, а ключ ai_ort_pair потерян (другой профиль/адрес)
+  function pkgOrtPairScanKeys(db){
+    return new Promise(function(res){
+      var keys=[];
+      try{
+        var tx=db.transaction('lib','readonly');
+        var rq=tx.objectStore('lib').openCursor();
+        rq.onsuccess=function(e){
+          var c=e.target.result;
+          if(!c){ res(keys); return; }
+          var k=String(c.key||'');
+          if(/ort-wasm.*\.mjs$/i.test(k)) keys.push(k);
+          c.continue();
+        };
+        rq.onerror=function(){ res(keys); };
+      }catch(e){ res(keys); }
+    });
+  }
+  async function pkgOrtPairScan(){
+    try{
+      var db=await cdnDb(); if(!db) return null;
+      var keys=await pkgOrtPairScanKeys(db);
+      if(!keys.length) return null;
+      var cands=[];
+      for(var i=0;i<PKG_ORT_STEMS.length;i++)
+        for(var j=0;j<keys.length;j++)
+          if(keys[j].indexOf(PKG_ORT_STEMS[i])>=0){ cands.push(keys[j]); break; }
+      for(var k2=0;k2<keys.length;k2++) if(cands.indexOf(keys[k2])<0) cands.push(keys[k2]);
+      for(var c3=0;c3<cands.length;c3++){
+        var mjs=cands[c3], wasm=mjs.replace(/\.mjs$/i,'.wasm');
+        var m=await cdnCacheGet(mjs), w=await cdnCacheGet(wasm);
+        if(ortPairFilesOk(m,w)) return {mjs:mjs,wasm:wasm};
+      }
+    }catch(e){}
+    return null;
+  }
+  async function pkgOrtPair(){
+    var p=pkgOrtPairRead();
+    if(p){
+      // ключ мог протухнуть (файлы ORT перезаписаны/сменён адрес) — проверяем реальную читаемость
+      var m0=await cdnCacheGet(p.mjs), w0=await cdnCacheGet(p.wasm);
+      if(!ortPairFilesOk(m0,w0)){
+        try{ window.__aiLastErr='ORT-пара заявлена, но содержимое битое: '+ortPairWhy(m0,w0)+' — ключ ai_ort_pair сброшен'; }catch(e0){}
+        try{ console.warn('ai: '+window.__aiLastErr); }catch(e0b){}
+        try{ localStorage.removeItem('ai_ort_pair'); }catch(e1){}
+        p=null;
+      }
+    }
+    if(!p) p=await pkgOrtPairScan();
+    if(p){ try{ localStorage.setItem('ai_ort_pair',JSON.stringify(p)); }catch(e){} }
+    return p||null;
+  }
+
+  // добирает в офлайн-кеш модуль transformers.js и wasm-движок ORT (нужна сеть)
+  // fetch с тайм-аутом: зависший CDN не подвешивает прогрев и загрузку модели
+  function aiFetchT(url,ms){
+    try{
+      var ctl=new AbortController(), tid=setTimeout(function(){ try{ ctl.abort(); }catch(e1){} },ms||20000);
+      return fetch(url,{signal:ctl.signal}).then(function(r){ clearTimeout(tid); return r; },
+        function(e){ clearTimeout(tid); throw e; });
+    }catch(e){ return fetch(url); }
+  }
+
+  async function pkgWarm(){
+    var out={module:false,ort:null};
+    var modTxt=await cdnCacheGet(PKG_MOD_URL);
+    if(modTxt&&typeof modTxt==='string') out.module=true;
+    else{
+      try{
+        var r=await aiFetchT(PKG_MOD_URL,20000);
+        if(r.ok){ await cdnCacheSet(PKG_MOD_URL,await r.text()); out.module=true; }
+      }catch(e){}
+    }
+    for(var i=0;i<PKG_ORT_STEMS.length&&!out.ort;i++){
+      var stem=PKG_ORT_STEMS[i];
+      var m2=await cdnCacheGet(PKG_ORT_PREFIX+stem+'.mjs'), w2=await cdnCacheGet(PKG_ORT_PREFIX+stem+'.wasm');
+      if(!ortPairFilesOk(m2,w2)&&navigator.onLine){
+        // файлы отсутствуют или битые — перезакачиваем пару целиком
+        for(var k=0;k<2;k++){
+          var url=PKG_ORT_PREFIX+stem+(k===0?'.mjs':'.wasm');
+          try{
+            var r2=await aiFetchT(url,30000);
+            if(r2.ok) await cdnCacheSet(url,k===0?await r2.text():await r2.arrayBuffer());
+          }catch(e2){}
+        }
+        m2=await cdnCacheGet(PKG_ORT_PREFIX+stem+'.mjs'); w2=await cdnCacheGet(PKG_ORT_PREFIX+stem+'.wasm');
+      }
+      if(ortPairFilesOk(m2,w2)) out.ort={mjs:PKG_ORT_PREFIX+stem+'.mjs',wasm:PKG_ORT_PREFIX+stem+'.wasm'};
+    }
+    if(out.ort){ try{ localStorage.setItem('ai_ort_pair',JSON.stringify(out.ort)); }catch(e3){} }
+    return out;
+  }
+
+  // прогрев внешних библиотек (sql.js, xlsx): без этого при экспорте «до первого запуска» их в кеше нет
+  async function pkgWarmLibs(setStatus){
+    var libUrls=[
+      ['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js','text'],
+      ['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.wasm','bin'],
+      ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','text']
+    ];
+    var added=0;
+    for(var i=0;i<libUrls.length;i++){
+      var u=libUrls[i][0], kind=libUrls[i][1];
+      try{
+        var hit=await cdnCacheGet(u);
+        if(hit!=null&&(kind==='text'?(typeof hit==='string'&&!(/^\s*</.test(String(hit)))):hit.byteLength>0)) continue;
+        if(!navigator.onLine) continue;
+        if(setStatus) setStatus((EN?'Caching library: ':'Кеширую библиотеку: ')+u.split('/').pop()+'…');
+        var r=await aiFetchT(u,30000);
+        if(r.ok){ await cdnCacheSet(u,kind==='text'?await r.text():await r.arrayBuffer()); added++; }
+      }catch(e){}
+    }
+    return added;
+  }
+
+  // прогрев файлов модели e5-small из HF: на устройстве, где ИИ ещё не запускали, в пакет иначе нечего положить
+  async function pkgWarmModel(setStatus){
+    var base='https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/';
+    var files=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'];
+    var added=0;
+    for(var i=0;i<files.length;i++){
+      var u=base+files[i];
+      try{
+        var hit=await cdnCacheGet(u);
+        if(hit!=null&&(hit.byteLength>0||(typeof hit==='string'&&hit.length>0))) continue;
+        if(!navigator.onLine) continue;
+        if(setStatus) setStatus((EN?'Downloading model file: ':'Качаю файл модели: ')+files[i]+(EN?' (for the offline package)…':' (для офлайн-пакета)…'));
+        var r=await aiFetchT(u,120000);
+        if(r.ok){ await cdnCacheSet(u,await r.arrayBuffer()); added++; }
+      }catch(e){}
+    }
+    return added;
+  }
+
+  // файлы модели из Cache Storage (кеш transformers.js)
+  async function pkgCollectCacheEntries(prog){
+    var out=[],seen={};
+    var names=[];
+    try{ names=await caches.keys(); }catch(e){ return out; }
+    for(var i=0;i<names.length;i++){
+      var c=null; try{ c=await caches.open(names[i]); }catch(eC){ continue; }
+      var reqs=[]; try{ reqs=await c.keys(); }catch(eK){ continue; }
+      for(var j=0;j<reqs.length;j++){
+        var u=(reqs[j]&&reqs[j].url)||'';
+        if(!AI_MODEL_RE.test(u)) continue;
+        var key=names[i]+'|'+u; if(seen[key]) continue; seen[key]=1;
+        var resp=null; try{ resp=await c.match(u); }catch(eM){ continue; }
+        if(!resp) continue;
+        var buf=null; try{ buf=await resp.arrayBuffer(); }catch(eB){ continue; }
+        var hdrs={};
+        try{ resp.headers.forEach(function(v,k2){ hdrs[k2]=v; }); }catch(eH){}
+        try{ await cdnCacheSet(u,buf); }catch(eC2){} // зеркало модели в IndexedDB — пакет переносит её без Cache Storage
+        out.push({store:'cache',cache:names[i],url:u,kind:'bin',size:buf.byteLength,status:resp.status||200,headers:hdrs,bytes:buf});
+        if(prog) prog(u,buf.byteLength);
+      }
+    }
+    return out;
+  }
+
+  function pkgReadCdn(){
+    return cdnDb().then(function(db){
+      if(!db) return [];
+      return new Promise(function(res){
+        var out=[];
+        try{
+          var tx=db.transaction('lib','readonly');
+          var rq=tx.objectStore('lib').openCursor();
+          rq.onsuccess=function(e){
+            var cur=e.target.result;
+            if(!cur){ res(out); return; }
+            var v=cur.value,u=String(cur.key||'');
+            if(u&&v!=null){
+              try{
+                if(typeof v==='string'){ var b=pkgEnc(v); if(b.length) out.push({store:'cdn',url:u,kind:'text',size:b.byteLength,bytes:b}); }
+                else if(v&&v.byteLength) out.push({store:'cdn',url:u,kind:'bin',size:v.byteLength,bytes:v});
+              }catch(eV){}
+            }
+            cur.continue();
+          };
+          rq.onerror=function(){ res(out); };
+        }catch(e){ res(out); }
+      });
+    });
+  }
+
+  function pkgDownload(blob,name){
+    try{
+      if(window.api&&typeof window.api.downloadBlobUrl==='function'){
+        var rr=window.api.downloadBlobUrl(URL.createObjectURL(blob),name);
+        if(rr&&typeof rr.then==='function') rr.then(function(){},function(){});
+        return;
+      }
+    }catch(e){}
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e2){} if(a.remove)a.remove(); },120000);
+  }
+
+  async function pkgExport(setStatus){
+    setStatus(EN?'Preparing package…':'Готовлю пакет…');
+    var warm={module:false,ort:null};
+    try{ warm=await pkgWarm(); }catch(eW){}
+    var warmN={libs:0,model:0};
+    try{ warmN.libs=await pkgWarmLibs(function(s){ setStatus(s); }); }catch(eL){}
+    try{ warmN.model=await pkgWarmModel(function(s){ setStatus(s); }); }catch(eM){}
+    if(warmN.libs||warmN.model) setStatus((EN?'Downloaded for the package: ':'Докачано в пакет: ')+'библиотек — '+warmN.libs+', файлов модели — '+warmN.model+'.');
+    var entries=await pkgReadCdn();
+    var modelFiles=await pkgCollectCacheEntries(function(u,sz){
+      setStatus((EN?'Model file: ':'Файл модели: ')+u.split('/').pop()+' — '+pkgMb(sz)+(EN?' MB':' МБ'));
+    });
+    entries=entries.concat(modelFiles);
+    var total=0; entries.forEach(function(e){ total+=e.size; });
+    if(!entries.length) throw new Error(EN?'Nothing to pack: offline caches are empty — press «Fetch all now» with internet and retry.':'Упаковывать нечего: офлайн-кеш пуст — нажмите «Докачать всё сейчас» при сети и повторите экспорт.');
+    var H={format:'compendium-offline-package',version:1,app:'Compendium',created:new Date().toISOString(),
+      model:(typeof curModelId!=='undefined'?curModelId:''),
+      counts:{cdn:entries.length-modelFiles.length,module:warm.module?1:0,ort:warm.ort?1:0,model:modelFiles.length},warm:{libs:warmN.libs,model:warmN.model},
+      entries:entries.map(function(e,i){ return {i:i,store:e.store,cache:e.cache||null,url:e.url,kind:e.kind,size:e.size,status:e.status||null,headers:e.headers||null}; })};
+    var hb=pkgEnc(JSON.stringify(H));
+    setStatus((EN?'Packing ':'Упаковка: ')+entries.length+(EN?' files, ':' файлов, ')+pkgMb(total)+(EN?' MB…':' МБ…'));
+    var blob=new Blob([pkgEnc(PKG_MAGIC),new Uint8Array(new Uint32Array([hb.length]).buffer),hb].concat(entries.map(function(e){ return e.bytes; })),{type:'application/octet-stream'});
+    var name='compendium-offline-'+new Date().toISOString().slice(0,10)+'.pkg';
+    pkgDownload(blob,name);
+    setStatus((EN?'Package saved: ':'Пакет сохранён: ')+name+' — '+pkgMb(blob.size)+(EN?' MB. Put the package and Compendium.html on the flash drive.':' МБ. Положите на флешку пакет и Compendium.html.'));
+    try{ logAction('офлайн-пакет','экспорт: '+entries.length+' файлов, '+pkgMb(blob.size)+' МБ'); }catch(eL){}
+  }
+
+  async function pkgImport(file,setStatus){
+    if(!file) return;
+    var tdec=new TextDecoder(),magic='';
+    try{ magic=tdec.decode(await file.slice(0,8).arrayBuffer()); }catch(e){}
+    if(magic!==PKG_MAGIC){ setStatus(EN?'Not a Compendium package (or a different version).':'Это не пакет Compendium (или другая версия).'); return; }
+    var hlen=0;
+    try{ hlen=new DataView(await file.slice(8,12).arrayBuffer()).getUint32(0,true); }catch(e2){}
+    var H=null;
+    try{ H=JSON.parse(tdec.decode(await file.slice(12,12+hlen).arrayBuffer())); }catch(e3){}
+    if(!H||H.format!=='compendium-offline-package'||!Array.isArray(H.entries)){ setStatus(EN?'Package header is damaged.':'Заголовок пакета повреждён.'); return; }
+    setStatus((EN?'Restoring ':'Восстанавливаю ')+H.entries.length+(EN?' files…':' файлов…'));
+    var off=12+hlen,nCdn=0,nMod=0,nWasm=0,nCache=0,nBytes=0;
+    for(var i=0;i<H.entries.length;i++){
+      var en=H.entries[i],buf=null;
+      try{ buf=await file.slice(off,off+en.size).arrayBuffer(); }catch(eS){}
+      off+=en.size;
+      if(buf&&buf.byteLength===en.size){
+        try{
+          if(en.store==='cdn'){
+            await cdnCacheSet(en.url,en.kind==='text'?tdec.decode(buf):buf);
+            if(en.url===PKG_MOD_URL) nMod++;
+            else if(/ort-wasm/.test(en.url)) nWasm++;
+            else nCdn++;
+          }else if(en.store==='cache'){
+            try{ await cdnCacheSet(en.url,buf); }catch(eI){} // зеркало в IndexedDB — необязательно
+            try{
+              var c=await caches.open(en.cache||'transformers-cache');
+              await c.put(en.url,new Response(buf.slice(0),{status:en.status||200,headers:en.headers||{}}));
+              nCache++; // считаем только реально положенные в Cache Storage файлы
+            }catch(eI2){ try{ console.warn('pkg: cache put failed',en.url,eI2&&eI2.message||eI2); }catch(eC){} }
+          }
+          nBytes+=en.size;
+        }catch(eE){ console.log('pkg: entry failed',en.url,eE&&eE.message||eE); }
+      }
+      if(i%3===0||i===H.entries.length-1) setStatus((EN?'Restored ':'Восстановлено ')+(i+1)+'/'+H.entries.length+' ('+pkgMb(nBytes)+(EN?' MB)…':' МБ)…'));
+    }
+    var pair=null;
+    for(var k2=0;k2<H.entries.length&&!pair;k2++){
+      var e4=H.entries[k2];
+      if(e4.store==='cdn'&&/ort-wasm.*\.mjs$/.test(e4.url)){
+        var wu=e4.url.replace(/\.mjs$/,'.wasm');
+        if(H.entries.some(function(x){return x.url===wu;})) pair={mjs:e4.url,wasm:wu};
+      }
+    }
+    if(pair){ try{ localStorage.setItem('ai_ort_pair',JSON.stringify(pair)); }catch(eL1){} }
+    aiPkgInfo=null;
+    /*FIX: сброс «застрявших» состояний ИИ — импорт пакета оживляет ассистент без перезагрузки страницы*/
+    try{ trMod=null; }catch(eF1){}
+    try{ localEmb=null; }catch(eF2){}
+    try{ pkgWarmTried=false; }catch(eF3){}
+    try{ aiOrtMapP=null; }catch(eF4){}
+    try{ __aiLastErr=null; }catch(eF5){}
+    try{ aiWorkerDead=false; aiWorkerRestart('импорт офлайн-пакета'); }catch(eF6){}
+    aiPkgEnsure().then(function(p){ if(p&&aiWorker){ try{ aiWorker.postMessage({type:'pkg',pkg:p}); }catch(eP2){} } }).catch(function(){});
+    setStatus((EN?'Done: ':'Готово: библиотек — ')+nCdn+(EN?' libraries, module '+nMod+', ORT '+nWasm+', model files '+nCache+'. Import the note index with ⬆ (compendium-ai-cache.json).':', модуль — '+nMod+', ORT — '+nWasm+', файлов модели — '+nCache+'. Индекс заметок перенесите кнопкой ⬆ (файл compendium-ai-cache.json).'));
+    try{ logAction('офлайн-пакет','импорт: библиотек '+nCdn+', модель: '+nCache+' файлов'); }catch(eL2){}
+  }
+
+  // blob-ссылки для воркера: модуль + пара ORT (mjs/wasm) — собирается из офлайн-кеша
+  async function aiPkgEnsure(){
+    if(aiPkgInfo) return aiPkgInfo;
+    try{
+      var modTxt=await cdnCacheGet(PKG_MOD_URL);
+      if(!(modTxt&&typeof modTxt==='string')) return null;
+      var pkg={mod:URL.createObjectURL(new Blob([modTxt],{type:'text/javascript'}))};
+      try{ var srvPkg=await aiOrtServerPrefix(); if(srvPkg) pkg.prefix=srvPkg; }catch(ePkg3){}
+      var pair=await pkgOrtPair();
+      if(pair){
+        var m=await cdnCacheGet(pair.mjs), w=await cdnCacheGet(pair.wasm);
+        if(ortPairFilesOk(m,w)){
+          pkg.mjs=URL.createObjectURL(new Blob([m],{type:'text/javascript'}));
+          pkg.wasm=URL.createObjectURL(w);
+          pkg.bin=w;
+        }
+      }
+      aiPkgInfo=pkg;
+    }catch(e2){ aiPkgInfo=null; }
+    return aiPkgInfo;
+  }
+
+
+  // === FIX (офлайн ORT): динамический import() wasm-склейки ORT идёт с CDN и не проходит
+  // через перехватчик fetch, поэтому офлайн-пакет не спасал. Два механизма:
+  // 1) import map (URL модуля ORT на CDN → blob из IndexedDB), ставится до первого import();
+  // 2) если рядом с приложением есть папка ai-ort (через мини-сервер) — строковый wasmPaths,
+  //    он поддерживается всеми версиями ORT и работает в том числе в воркере.
+  var aiOrtSrvP=null;
+  function aiOrtServerPrefix(){
+    if(aiOrtSrvP) return aiOrtSrvP;
+    aiOrtSrvP=(async function(){
+      try{
+        if(location.protocol!=='http:'&&location.protocol!=='https:') return null;
+        try{ if(String(location.hostname||'')==='appassets.androidplatform.net'||String(location.origin||'').indexOf('appassets.androidplatform.net')>=0){ return null; } }catch(eWv0){}
+        var base=location.origin+'/ai-ort/';
+        var r=await fetch(base+'ort-wasm-simd-threaded.jsep.wasm',{cache:'no-store'});
+        if(!r||!r.ok) return null;
+        try{ if(String(r.url||'').indexOf('blob:')===0) return null; }catch(eRU0){} // ответ пришёл из офлайн-кеша, а не с сервера — папки /ai-ort/ нет
+        var b=await r.arrayBuffer();
+        if(!(b&&b.byteLength>=1048576)) return null;
+        try{ console.info('ai: ORT-файлы найдены на сервере ('+base+') — CDN не нужен'); }catch(eL){}
+        return base;
+      }catch(e){ return null; }
+    })();
+    return aiOrtSrvP;
+  }
+  var aiOrtMapP=null;
+  function aiOrtImportMapEnsure(){
+    if(aiOrtMapP) return aiOrtMapP;
+    aiOrtMapP=(async function(){
+      try{
+        var imports={},n=0;
+        var pair=null; try{ pair=await pkgOrtPair(); }catch(eP){}
+        if(pair){
+          var m1=await cdnCacheGet(pair.mjs);
+          if(ortMjsOk(m1)){ imports[pair.mjs]=URL.createObjectURL(new Blob([m1],{type:'text/javascript'})); n++; }
+        }
+        try{
+          var dbM=await cdnDb();
+          if(dbM){
+            var keys=await pkgOrtPairScanKeys(dbM);
+            for(var i=0;i<keys.length;i++){
+              if(imports[keys[i]]) continue;
+              var mm=await cdnCacheGet(keys[i]);
+              if(ortMjsOk(mm)){ imports[keys[i]]=URL.createObjectURL(new Blob([mm],{type:'text/javascript'})); n++; }
+            }
+          }
+        }catch(eS){}
+        if(!n) return false;
+        var sc=document.createElement('script');
+        sc.type='importmap';
+        sc.textContent=JSON.stringify({imports:imports});
+        document.head.appendChild(sc);
+        try{ console.info('ai: import map поставлен ('+n+' модулей ORT из офлайн-кеша) — CDN для wasm-склейки больше не нужен'); }catch(eL){}
+        return true;
+      }catch(e){ try{ console.warn('ai: import map не поставился: '+String(e&&e.message||e)); }catch(e1){} return false; }
+    })().then(function(okAI){ if(!okAI) aiOrtMapP=null; return okAI; }); /*FIX: неудачный import map не запоминаем — повтор при следующем обращении*/
+    return aiOrtMapP;
+  }
+
+  // переопределение wasm-путей ORT на главном потоке (работает и офлайн)
+  var aiOrtBlob=null;
+  async function aiOrtApply(tr){
+    try{
+      try{ var srv0=await aiOrtServerPrefix(); if(srv0){ tr.env.backends.onnx.wasm.wasmPaths=srv0; return true; } }catch(eS7){}
+      var pair=await pkgOrtPair();
+      if(pair){
+        var m=await cdnCacheGet(pair.mjs), w=await cdnCacheGet(pair.wasm);
+        if(ortPairFilesOk(m,w)){
+          if(!aiOrtBlob||aiOrtBlob.pair!==pair.mjs) aiOrtBlob={pair:pair.mjs,mjs:URL.createObjectURL(new Blob([m],{type:'text/javascript'})),wasm:URL.createObjectURL(w),bin:w.slice(0)};
+          try{ tr.env.backends.onnx.wasm.wasmPaths={mjs:aiOrtBlob.mjs,wasm:aiOrtBlob.wasm}; }catch(eP){}
+          // бинарник отдаём напрямую — минуя даже внутренний fetch ORT
+          try{ tr.env.backends.onnx.wasm.wasmBinary=aiOrtBlob.bin; }catch(eB){}
+          try{ console.info('ai: ORT-движок применён из офлайн-кеша ('+pair.mjs.split('/').pop()+')'); }catch(eL){}
+          return true;
+        }
+        try{ window.__aiLastErr='ORT-пара заявлена, но содержимое битое: '+ortPairWhy(m,w)+' — перезакачается при сети'; }catch(eL2a){}
+        try{ console.warn('ai: '+window.__aiLastErr); }catch(eL2){}
+      }else{
+        try{ console.warn('ai: ORT-пара не найдена — wasm-движка нет в офлайн-кеше (нужен один запуск с сетью или импорт 📦 пакета)'); }catch(eL3){}
+      }
+    }catch(e2){}
+    return false;
+  }
+
+  async function pkgInventory(){
+    var libs=0,db=await cdnDb();
+    if(db) libs=await new Promise(function(res){
+      try{ var tx=db.transaction('lib','readonly'); var rq=tx.objectStore('lib').count();
+        rq.onsuccess=function(){res(rq.result||0);}; rq.onerror=function(){res(0);};
+      }catch(e){ res(0); }
+    });
+    var mt=await cdnCacheGet(PKG_MOD_URL);
+    var cacheFiles=0;
+    var idbModel=0;
+    try{
+      idbModel=await new Promise(function(res){
+        try{
+          var tx=db.transaction('lib','readonly'); var rq=tx.objectStore('lib').openCursor(); var n=0;
+          rq.onsuccess=function(e){ var c=e.target.result; if(!c){ res(n); return; } if(/huggingface\.co|hf\.co|cdn-lfs/.test(String(c.key||''))) n++; c.continue(); };
+          rq.onerror=function(){ res(n); };
+        }catch(e){ res(n); }
+      });
+    }catch(e){}
+    try{
+      var names=await caches.keys();
+      for(var i=0;i<names.length;i++){
+        var c=null; try{ c=await caches.open(names[i]); }catch(eC){ continue; }
+        var reqs=[]; try{ reqs=await c.keys(); }catch(eK){ continue; }
+        for(var j=0;j<reqs.length;j++){ var u=(reqs[j]&&reqs[j].url)||''; if(/huggingface\.co|hf\.co|cdn-lfs/.test(u)) cacheFiles++; }
+      }
+    }catch(e){}
+    return {libs:libs,module:!!(mt&&typeof mt==='string'),ort:!!(await pkgOrtPair()),modelFiles:Math.max(cacheFiles,idbModel)};
+  }
+  // разбор офлайн-кеша по файлам: e5 / gemma / ORT / модуль — для чеклиста без консоли
+  async function pkgDiagList(){
+    var lst=[],db=await cdnDb();
+    if(!db) return lst;
+    await new Promise(function(res){
+      try{
+        var tx=db.transaction('lib','readonly'),rq=tx.objectStore('lib').openCursor();
+        rq.onsuccess=function(e){
+          var c=e.target.result; if(!c){ res(); return; }
+          var k=String(c.key||''),v=c.value;
+          var sz=(v&&v.byteLength)?v.byteLength:(typeof v==='string'?v.length:0);
+          var cls='прочее',name=k;
+          if(k===PKG_MOD_URL) cls='модуль';
+          else if(/ort-wasm/i.test(k)) cls='ORT';
+          else if(/sql-wasm\.js/i.test(k)) cls='sqljs';
+          else if(/sql-wasm\.wasm/i.test(k)) cls='sqlwasm';
+          else if(/xlsx\.full/i.test(k)) cls='xlsx';
+          else if(/huggingface\.co|hf\.co|cdn-lfs|\/ai-models\//i.test(k)){
+            if(/multilingual-e5-small/i.test(k)){ cls='e5'; name=k.split('?')[0].replace(/^.*?multilingual-e5-small[\/]/i,'').replace(/^resolve\/main\//,''); }
+            else if(/embeddinggemma/i.test(k)){ cls='gemma'; name=k.split('?')[0].replace(/^.*?embeddinggemma[\/]/i,'').split('/').slice(-2).join('/'); }
+            else cls='HF';
+          } else name=k.split('/').pop();
+          lst.push({cls:cls,name:name,sz:sz,url:k});
+          c.continue();
+        };
+        rq.onerror=function(){ res(); };
+      }catch(e){ res(); }
+    });
+    return lst;
+  }
+  async function pkgDiagClean(){
+    var db=await cdnDb(); if(!db) return 0;
+    var del=0;
+    await new Promise(function(res){
+      try{
+        var tx=db.transaction('lib','readwrite'),rq=tx.objectStore('lib').openCursor();
+        rq.onsuccess=function(e){
+          var c=e.target.result; if(!c){ res(); return; }
+          var k=String(c.key||'');
+          if(/embeddinggemma/i.test(k)&&/huggingface\.co|hf\.co|cdn-lfs/.test(k)){ try{ c.delete(); del++; }catch(eD){} }
+          c.continue();
+        };
+        rq.onerror=function(){ res(); };
+      }catch(e){ res(); }
+    });
+    try{
+      var names=await caches.keys();
+      for(var i=0;i<names.length;i++){
+        var c2=null; try{ c2=await caches.open(names[i]); }catch(eC){ continue; }
+        var reqs=[]; try{ reqs=await c2.keys(); }catch(eK){ continue; }
+        for(var j=0;j<reqs.length;j++){ var u=(reqs[j]&&reqs[j].url)||''; if(/embeddinggemma/i.test(u)){ try{ await c2.delete(u); del++; }catch(eD2){} } }
+      }
+    }catch(e){}
+    aiPkgInfo=null;
+    return del;
+  }
+
+  function pkgOpenDialog(){
+    var ov=document.createElement('div');
+    ov.className='modal-overlay show'; ov.style.zIndex='11000';
+    var box=document.createElement('div');
+    box.style.cssText='background:var(--modal-bg);padding:22px;border-radius:var(--radius);width:92%;max-width:540px;box-shadow:var(--shadow-lg);color:var(--text-main);max-height:85vh;overflow-y:auto;';
+    box.innerHTML='<h2 style="margin:0 0 8px;font-size:18px;">📦 '+(EN?'Offline package':'Офлайн-пакет')+'</h2>'
+      +'<p style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);">'+(EN?'One file with all offline caches: libraries (SQL.js, Excel, transformers.js), ONNX engine and AI model files. Export → flash drive → import on the new device — the app then runs fully offline. Notes are transferred separately (Export/Import).':'Один файл со всеми офлайн-кешами: библиотеки (SQL.js, Excel, transformers.js), движок ONNX и файлы AI-модели. Экспорт → флешка → импорт на новом устройстве — и приложение полностью работает без интернета. Сами заметки переносятся отдельно (Экспорт/Импорт).')+'</p>'
+      +'<div id="pkg-list" style="font-size:13px;color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:10px;background:var(--bg-secondary);">'+(EN?'Checking…':'Проверяю…')+'</div>'
+      +'<div id="pkg-status" style="font-size:13px;min-height:36px;color:var(--accent-text);margin-bottom:10px;"></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
+      +'<button class="btn-primary" id="pkg-export-btn">⬇ '+(EN?'Export package':'Экспортировать пакет')+'</button>'
+      +'<button class="btn-secondary" id="pkg-import-btn">⬆ '+(EN?'Import package':'Импортировать пакет')+'</button>'
+      +'<button class="btn-secondary" id="pkg-warm-btn">⤓ '+(EN?'Fetch all now (internet)':'Докачать всё (нужна сеть)')+'</button>'
+      +'<button class="btn-secondary" id="pkg-clean-btn" style="display:none;">🧹</button>'
+      +'<button class="btn-secondary" id="pkg-close" style="margin-left:auto;">✕</button>'
+      +'</div>'
+      +'<input id="pkg-file" type="file" accept=".pkg,.bin,application/octet-stream" style="display:none">';
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){ if(e.target===ov) ov.remove(); });
+    box.querySelector('#pkg-close').onclick=function(){ ov.remove(); };
+    var statusEl=box.querySelector('#pkg-status'),busy=false;
+    var renderList=function(){
+    pkgInventory().then(async function(inv){
+      var mk=function(ok){ return ok?'✅':'⬜'; };
+      var e5need=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'];
+      var dl=[]; try{ dl=await pkgDiagList(); }catch(eD){}
+      var e5=dl.filter(function(x){ return x.cls==='e5'; });
+      var gem=dl.filter(function(x){ return x.cls==='gemma'; });
+      var sqlL=dl.filter(function(x){ return x.cls==='sqljs'; })[0];
+      var sqlW=dl.filter(function(x){ return x.cls==='sqlwasm'; })[0];
+      var xlsxL=dl.filter(function(x){ return x.cls==='xlsx'; })[0];
+      var names={}; e5.forEach(function(x){ names[x.name]=x.sz; });
+      var have=0,lines='';
+      e5need.forEach(function(f){
+        var sz=names[f]; if(sz) have++;
+        lines+=(sz?'✅ ':'⬜ ')+f+(sz?' — '+pkgMb(sz)+(EN?' MB':' МБ'):' — <b style="color:var(--danger);">'+(EN?'missing':'нет')+'</b>')+'<br>';
+      });
+      var gemSz=gem.reduce(function(s,x){ return s+x.sz; },0);
+      var ortL=dl.filter(function(x){ return x.cls==='ORT'; });
+      var ortM=ortL.filter(function(x){ return /\.mjs$/i.test(x.url); })[0]||null;
+      var ortW=ortL.filter(function(x){ return /\.wasm$/i.test(x.url); })[0]||null;
+      var ortMok=!!(ortM&&ortM.sz>=8192), ortWok=!!(ortW&&ortW.sz>=1048576);
+      var ortOk=!!(ortMok&&ortWok);
+      var ortLine=function(x,ok,label){
+        if(!x) return '⬜ '+label+' — <b style="color:var(--danger);">'+(EN?'missing':'нет')+'</b>';
+        return (ok?'✅ ':'⚠️ ')+label+' — '+pkgMb(x.sz)+(EN?' MB':' МБ')+(ok?'':' <b style="color:var(--danger);">'+(EN?'(broken — refetch with internet)':'(битый — перезакачается при сети)')+'</b>');
+      };
+      box.querySelector('#pkg-list').innerHTML=
+        mk(inv.module)+' transformers.js '+(EN?'(module)':'(модуль)')+'<br>'
+        +mk(ortOk)+' ONNX '+(EN?'engine (ORT pair): ':'движок (ORT-пара): ')+'<br>'
+        +ortLine(ortM,ortMok,'ort-wasm-simd-threaded.jsep.mjs')+'<br>'
+        +ortLine(ortW,ortWok,'ort-wasm-simd-threaded.jsep.wasm')+'<br>'
+        +mk(have===e5need.length)+' '+(EN?'model files (e5-small): ':'файлы модели (e5-small): ')+have+'/'+e5need.length+'<br>'
+        +lines
+        +mk(!!sqlL&&sqlL.sz>1000)+' sql-wasm.js '+(EN?'(SQL.js library)':'(библиотека SQL.js)')+(sqlL?' — '+pkgMb(sqlL.sz)+(EN?' MB':' МБ'):' — <b style="color:var(--danger);">'+(EN?'missing':'нет')+'</b>')+'<br>'
+        +mk(!!sqlW&&sqlW.sz>=500000)+' sql-wasm.wasm '+(EN?'(SQL.js engine)':'(движок SQL.js)')+(sqlW?' — '+pkgMb(sqlW.sz)+(EN?' MB':' МБ'):' — <b style="color:var(--danger);">'+(EN?'missing':'нет')+'</b>')+'<br>'
+        +mk(!!xlsxL&&xlsxL.sz>100000)+' xlsx.full.min.js '+(EN?'(Excel library)':'(библиотека Excel)')+(xlsxL?' — '+pkgMb(xlsxL.sz)+(EN?' MB':' МБ'):' — <b style="color:var(--danger);">'+(EN?'missing':'нет')+'</b>')+'<br>'
+        +(gem.length?'<span style="color:#ff9f0a;">'+(EN?'Old gemma files: ':'Файлы старой модели gemma: ')+gem.length+' ('+pkgMb(gemSz)+(EN?' MB':' МБ')+') — не используются</span><br>':'')
+        +(EN?'Offline library cache entries: ':'Записей офлайн-кеша библиотек: ')+inv.libs
+        +(have<e5need.length?'<br><span style="color:#ff9f0a;">'+(EN?'Missing e5 files: press «Fetch all now» (internet once), then re-export the package.':'Не хватает файлов e5: нажмите «Докачать всё (нужна сеть)», затем повторите экспорт пакета.')+'</span>':'')
+        +(!ortOk?'<br><span style="color:#ff9f0a;">'+(EN?'Missing ONNX engine: open the app once with internet — the engine files are downloaded automatically (then re-export the package).':'Нет ONNX-движка: дайте приложению один раз поработать при интернете — файлы движка скачаются автоматически (затем повторите экспорт пакета).')+'</span>':'');
+      var btn=box.querySelector('#pkg-clean-btn');
+      if(btn){
+        btn.style.display=gem.length?'':'none';
+        btn.textContent='🧹 '+(EN?'Remove old gemma files ('+gem.length+', '+pkgMb(gemSz)+' MB)':'Убрать файлы старой модели ('+gem.length+', '+pkgMb(gemSz)+' МБ)');
+        btn.onclick=async function(){
+          if(busy) return; busy=true;
+          try{
+            var n=await pkgDiagClean();
+            statusEl.textContent=(EN?'Removed ':'Убрано ')+n+(EN?' files.':' файлов.');
+            btn.style.display='none';
+          }catch(e){ statusEl.textContent=(EN?'Error: ':'Ошибка: ')+(e&&e.message?e.message:e); }
+          busy=false;
+        };
+      }
+      var wb2=box.querySelector('#pkg-warm-btn'); if(wb2) wb2.style.display=navigator.onLine?'':'none';
+    }).catch(function(){ box.querySelector('#pkg-list').textContent='—'; });
+    };
+    renderList();
+    box.querySelector('#pkg-export-btn').onclick=async function(){
+      if(busy) return; busy=true;
+      try{ await pkgExport(function(s){ statusEl.textContent=s; }); }
+      catch(e){ statusEl.textContent=(EN?'Export failed: ':'Экспорт не удался: ')+(e&&e.message?e.message:String(e)); }
+      busy=false;
+    };
+    var wbtn=box.querySelector('#pkg-warm-btn');
+    if(wbtn) wbtn.onclick=async function(){
+      if(busy) return; busy=true;
+      try{
+        if(!navigator.onLine){ statusEl.textContent=EN?'No network — connect once and press again.':'Нет сети — подключитесь один раз и нажмите снова.'; busy=false; return; }
+        statusEl.textContent=EN?'Warming transformers.js and ONNX engine…':'Докачиваю transformers.js и движок ONNX…';
+        try{ await pkgWarm(); }catch(e1){}
+        try{ await pkgWarmLibs(function(s){ statusEl.textContent=s; }); }catch(e2){}
+        statusEl.textContent=EN?'Downloading model files (e5-small)…':'Качаю файлы модели (e5-small)…';
+        try{ await pkgWarmModel(function(s){ statusEl.textContent=s; }); }catch(e3){}
+        statusEl.textContent=EN?'Done — checklist refreshed.':'Готово — чеклист обновлён.';
+        renderList();
+      }catch(e){ statusEl.textContent=(EN?'Error: ':'Ошибка: ')+(e&&e.message?e.message:e); }
+      busy=false;
+    };
+    var fi=box.querySelector('#pkg-file');
+    box.querySelector('#pkg-import-btn').onclick=function(){ if(busy) return; fi.click(); };
+    fi.addEventListener('change',async function(){
+      if(busy||!fi.files||!fi.files[0]) return;
+      busy=true;
+      try{ await pkgImport(fi.files[0],function(s){ statusEl.textContent=s; }); }
+      catch(e){ statusEl.textContent=(EN?'Import failed: ':'Импорт не удался: ')+(e&&e.message?e.message:String(e)); }
+      busy=false; fi.value='';
+    });
+  }
+  window.__pkgOpen=pkgOpenDialog;
 })();
 </script>
 

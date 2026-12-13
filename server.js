@@ -37,6 +37,7 @@ var AI_OLLAMA = (process.env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/
 var AI_CHAT_MODEL = process.env.AI_CHAT_MODEL || "qwen2.5:1.5b";
 var AI_EMBED_MODEL = process.env.AI_EMBED_MODEL || "bge-m3";
 var AI_INDEX_FILE = path.join(__dirname, "ai_index.json");
+var AI_CACHE_FILE = path.join(__dirname, "ai-index.json"); // кеш эмбеддингов клиентского локального индекса
 var AI_TOPK = parseInt(process.env.AI_TOPK || "5", 10) || 5;
 var AI_CHUNK = 700, AI_OVERLAP = 120, AI_MAXCHUNKS = 25;
 
@@ -151,6 +152,50 @@ function aiIndexSave() {
     fs.renameSync(tmp, AI_INDEX_FILE);
   } catch (e) { console.error("[ai] запись индекса: " + e.message); }
 }
+// ---------- Кеш эмбеддингов локального AI-индекса клиента ----------
+function aiCacheGet() {
+  try {
+    if (!fs.existsSync(AI_CACHE_FILE)) return null;
+    var b = JSON.parse(fs.readFileSync(AI_CACHE_FILE, "utf8"));
+    if (b && b.format === "compendium-ai-cache" && b.entry && b.entry.data && Array.isArray(b.entry.data.items)) return b;
+    return null;
+  } catch (e) { return null; }
+}
+
+// Тело запроса без жёсткого лимита readBody (векторный кеш может весить десятки МБ)
+function readBodyBig(req, limitBytes, cb) {
+  var chunks = [], size = 0;
+  req.on("data", function (c) {
+    size += c.length;
+    if (size > limitBytes) { req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on("end", function () { cb(Buffer.concat(chunks).toString("utf8")); });
+  req.on("error", function () { cb(""); });
+}
+
+function aiCachePush(req, res) {
+  setCORS(res);
+  readBodyBig(req, 150 * 1024 * 1024, function (raw) {
+    var b = null;
+    try { b = JSON.parse(raw || "{}"); } catch (e) { b = null; }
+    b = b && b.bundle ? b.bundle : b;
+    if (!b || b.format !== "compendium-ai-cache" || !b.entry || !b.entry.data || !Array.isArray(b.entry.data.items)) {
+      sendJson(res, 400, { ok: false, error: "bad bundle" });
+      return;
+    }
+    var tmp = AI_CACHE_FILE + ".tmp";
+    fs.writeFile(tmp, JSON.stringify(b), function (err) {
+      if (err) { sendJson(res, 500, { ok: false, error: err.message }); return; }
+      fs.rename(tmp, AI_CACHE_FILE, function (err2) {
+        if (err2) { sendJson(res, 500, { ok: false, error: err2.message }); return; }
+        console.log("[ai-cache] принят кеш: " + b.entry.data.items.length + " фрагментов, сигнатура " + (b.entry.data.sig || "?"));
+        sendJson(res, 200, { ok: true, items: b.entry.data.items.length });
+      });
+    });
+  });
+}
+
 function aiEmbedBatch(texts, cb) {
   ollamaPost("/api/embed", { model: AI_EMBED_MODEL, input: texts }, 300000, function (err, code, body) {
     if (err) return cb(err);
@@ -522,6 +567,8 @@ var server = http.createServer(function (req, res) {
     if (req.method === "POST" && url.indexOf("/api/ai/") === 0) { aiHandlePost(req, res, url); return; }
 
 
+  if (req.method === "POST" && url === "/api/ai-idx-push") { aiCachePush(req, res); return; }
+
   if (req.method === "OPTIONS") {
     setCORS(res);
     res.writeHead(204);
@@ -656,6 +703,14 @@ var server = http.createServer(function (req, res) {
 
   if (url === "/api/db" || url === "/api/pull/db") {
     serveDbFile(res);
+    return;
+  }
+
+  // Кеш эмбеддингов локального индекса клиента
+  if (url === "/api/ai-idx") {
+    var cb = aiCacheGet();
+    if (cb) sendJson(res, 200, { ok: true, data: cb });
+    else sendJson(res, 404, { ok: false });
     return;
   }
 
