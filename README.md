@@ -353,6 +353,8 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 **AI-ассистент** — встроенный чат, который отвечает на вопросы по содержимому ваших заметок. Главный принцип — локальность: индексирование и поиск работают прямо в браузере, данные не покидают устройство, офлайн-режим полностью самодостаточен.
 
+* После запуска программы первый запрос ничего не даст, он будет висеть, поэтому его нужно остановить. Дальше всё работает. Причина такого поведения неизвестна.
+
 Как это устроено:
 
 * **Индексирование:** заметки разбиваются на фрагменты, каждый фрагмент превращается в **эмбеддинг** — вектор, отражающий смысл текста. Индекс хранится в `IndexedDB` вместе с базой и переносится вместе с ней (экспорт/импорт базы, синхронизация с сервером).
@@ -760,6 +762,8 @@ SELECT * FROM OLAP_DEFICIT;
 <summary>Show</summary>
 
 The **AI Assistant** is a built-in chat that answers questions based on the content of your notes. The guiding principle is locality: indexing and search run right in the browser, your data never leaves the device, and offline mode is fully self-sufficient.
+
+* After launching the program, the first request will yield no result and will simply hang, so it needs to be stopped. Everything works fine thereafter. The reason for this behavior is unknown.
 
 How it works:
 
