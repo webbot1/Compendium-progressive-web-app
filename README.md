@@ -6,6 +6,8 @@
 ![Скриншот 1](Screenshot_2026-12-13-17-24-42-02_40deb401b9ffe8e1df2f1cc5ba480b12.jpg)
 
 ![Скриншот 2](Screenshot_2026-12-13-17-24-48-39_40deb401b9ffe8e1df2f1cc5ba480b12.jpg)
+
+![Скриншот 3](Screenshot_2026-12-13-17-24-54-14_40deb401b9ffe8e1df2f1cc5ba480b12.jpg)
 </details>
 
 [Русский](#русский) | [English](#english)
