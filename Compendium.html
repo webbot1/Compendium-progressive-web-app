@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix11 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix13 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -3889,7 +3889,7 @@ function renderKanban() {
       if (note && note.status !== key) {
       var prevSt = note.status;
       note.status = key;
-      if (key === 'done' && prevSt !== 'done' && typeof advanceRecur === 'function') advanceRecur(note);
+      if (key === 'done' && prevSt !== 'done') { var advFnK = (typeof advanceRecur === 'function') ? advanceRecur : (window.advanceRecur || null); if (advFnK) advFnK(note); }
       note.updated = Date.now();
       dbPut(note).then(function(){renderKanban();});
     }
@@ -7314,7 +7314,17 @@ function setupEvents() {
     if (!currentNote) return;
     var prevSt = currentNote.status;
     currentNote.status = statusSelect.value;
-    if (statusSelect.value === 'done' && prevSt !== 'done' && typeof advanceRecur === 'function') advanceRecur(currentNote);
+    if (statusSelect.value === 'done' && prevSt !== 'done') {
+      var advFnS = (typeof advanceRecur === 'function') ? advanceRecur : (window.advanceRecur || null);
+      if (advFnS) {
+        advFnS(currentNote);
+        var dueInpS = document.getElementById('note-due');
+        var dueEndInpS = document.getElementById('note-due-end');
+        if (dueInpS) dueInpS.value = currentNote.due || '';
+        if (dueEndInpS) dueEndInpS.value = currentNote.dueEnd || '';
+        if (window.renderPlanner) { try { window.renderPlanner(); } catch (eSRP) {} }
+      }
+    }
     currentNote.updated = Date.now();
     dbPut(currentNote).then(function() { renderKanban(); });
   });
@@ -12911,6 +12921,7 @@ function renderPlanner(){
   document.getElementById('pl-title').textContent = title;
 }
 window.renderPlanner = renderPlanner;
+window.advanceRecur = advanceRecur;
 function up(el, sel){ while (el && el !== W) { if (el.matches && el.matches(sel)) return el; el = el.parentElement; } return null; }
 function refire(){ if (currentView==='planner') renderPlanner(); if (currentView==='kanban') renderKanban(); if (plModalOv && plModalOv.classList.contains('show')) renderPlTasks(); }
 
@@ -13210,10 +13221,10 @@ function save() {
   }
   for (var sid in remSnap) {
     if (nextSnap[sid] || String(remSnap[sid] || '').indexOf('"local":true') !== -1) continue;
+    nextSnap[sid] = remSnap[sid]; /* отпечаток удалённого: воскресшее с сервера не должно получать новый upd */
     var ex = null;
     for (var k = 0; k < q.length; k++) if (q[k] && q[k].id === sid) { ex = q[k]; break; }
-    if (!ex) q.push({ id: sid, at: now });
-    else if (now > ex.at) ex.at = now;
+    if (!ex) q.push({ id: sid, at: now }); /* at не трогаем: время могилки должно оставаться временем удаления, иначе свежая версия с сервера навсегда перебивается могилкой */
   }
   remSnap = nextSnap;
   remTombsSave(q);
@@ -13231,6 +13242,8 @@ function remSanitize(arr) {
 }
 function remMerge(incoming, tombs) {
   var added = 0, updated = 0, skipped = 0, hadChanges = false;
+  var ltMap = {};
+  try { var ltq = remTombsLoad(); for (var lq = 0; lq < ltq.length; lq++) if (ltq[lq] && ltq[lq].id) ltMap[ltq[lq].id] = Number(ltq[lq].at || 0); } catch (eLT0) {}
   if (tombs) {
     for (var i0 = rem.length - 1; i0 >= 0; i0--) {
       var t0 = Number(tombs[rem[i0].id] || 0);
@@ -13243,6 +13256,19 @@ function remMerge(incoming, tombs) {
       if (!r) { skipped++; continue; }
       var t = tombs ? Number(tombs[r.id] || 0) : 0;
       if (t && r.upd <= t) { skipped++; continue; }
+      var lt = Number(ltMap[r.id] || 0);
+      if (lt && r.upd <= lt) { skipped++; continue; }
+      if (lt && r.upd > lt) {
+        /* версия с сервера новее могилки — могилку снимаем, чтобы она не улетела на сервер и не удалила напоминание обратно */
+        try {
+          var tq = remTombsLoad(), tchg = false;
+          for (var tq2 = tq.length - 1; tq2 >= 0; tq2--) {
+            if (tq[tq2] && tq[tq2].id === r.id) { tq.splice(tq2, 1); tchg = true; }
+          }
+          if (tchg) remTombsSave(tq);
+        } catch (eTC0) {}
+        delete ltMap[r.id];
+      }
       var idx = -1;
       for (var j = 0; j < rem.length; j++) if (rem[j].id === r.id) { idx = j; break; }
       if (idx === -1) { rem.push(r); added++; hadChanges = true; }
@@ -13387,7 +13413,7 @@ function fire(r) {
   beep();
 }
 function advance(r) {
-  var step = r.kind === 'ndays' ? (r.n || 1) * 86400000 : (r.n || 1) * 3600000;
+  var step = r.kind === 'ndays' ? (r.n || 1) * 86400000 : (r.kind === 'daily' ? 86400000 : (r.n || 1) * 3600000);
   var t = r.nextAt + step;
   while (t <= Date.now()) t += step;
   r.nextAt = t;
