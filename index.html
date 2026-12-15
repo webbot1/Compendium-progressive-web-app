@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix13 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix14 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#16a34a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1191,6 +1191,7 @@ var currentView = 'editor';
 var selectedTags = [];
 var blockDragIndex = null;
 var saveTimer = null;
+var sidebarTimer = null;
 var tblFilterState = null;
 var tblFilterMenuEl = null;
 var tblFilterOutsideHandler = null;
@@ -1302,10 +1303,18 @@ function updateThemeSwitcher() {
 
 // ===================== App height =====================
 function setAppHeight() {
-  document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+  if (window.visualViewport) {
+    document.documentElement.style.setProperty('--app-height', window.visualViewport.height + 'px');
+  } else {
+    document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+  }
 }
 window.addEventListener('resize', setAppHeight);
 window.addEventListener('orientationchange', function() { setTimeout(setAppHeight, 100); });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', setAppHeight);
+  window.visualViewport.addEventListener('scroll', setAppHeight);
+}
 
 // ===================== Helpers =====================
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -2721,7 +2730,7 @@ function createBlockEl(block, index) {
     block.text = textEl.textContent;
     currentNote.updated = Date.now();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function() { dbPut(currentNote); renderSidebar(); }, 400);
+    saveTimer = setTimeout(function() { dbPut(currentNote); clearTimeout(sidebarTimer); sidebarTimer = setTimeout(renderSidebar, 1500); }, 400);
     checkLinkAc(textEl, block);
   });
   textEl.addEventListener('keydown', function(e) {
@@ -2789,7 +2798,7 @@ function createBlockEl(block, index) {
         block.text = textEl.textContent;
         currentNote.updated = Date.now();
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() { dbPut(currentNote); renderSidebar(); }, 400);
+        saveTimer = setTimeout(function() { dbPut(currentNote); clearTimeout(sidebarTimer); sidebarTimer = setTimeout(renderSidebar, 1500); }, 400);
       }
       return;
     }
@@ -3108,10 +3117,13 @@ function indexToCol(idx) { var col=''; idx++; while(idx>0){var rem=(idx-1)%26; c
 // ===================== Table note editor =====================
 function renderTableNoteEditor() {
   var container = document.getElementById('table-view');
+  var prevScrollTop = null;
+  var oldW = container.querySelector('.table-note-wrapper');
+  if (oldW) prevScrollTop = oldW.scrollTop;
   container.innerHTML = '';
   if (!currentNote || !currentNote.isTableNote) return;
   var n = currentNote;
-  tblFormulaCompute(n);
+  if (n._fmCache !== n.updated) { tblFormulaCompute(n); Object.defineProperty(n, '_fmCache', { value: n.updated, enumerable: false, writable: true, configurable: true }); }
   var fst = tblGetFilterState(n);
   var colW = tblGetColWidths(n);
   var toolbar = document.createElement('div');
@@ -3178,15 +3190,21 @@ function renderTableNoteEditor() {
   var thead = document.createElement('thead');
   var hrow = document.createElement('tr');
   hrow.appendChild(document.createElement('th'));
-  var fitW = [];
-  (function() {
-    var mctx = tblMeasureCtx();
-    for (var fc = 0; fc < n.columns.length; fc++) {
-      var vals = [];
-      for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][fc]);
-      fitW.push(tblFitCol(mctx, vals, n.columns[fc], 70, 800));
-    }
-  })();
+  var fitW;
+  var fitKey = n.id + ':' + n.columns.length + ':' + n.rows.length;
+  if (n._fitCache && n._fitCache.key === fitKey) fitW = n._fitCache.fitW;
+  else {
+    fitW = [];
+    (function() {
+      var mctx = tblMeasureCtx();
+      for (var fc = 0; fc < n.columns.length; fc++) {
+        var vals = [];
+        for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][fc]);
+        fitW.push(tblFitCol(mctx, vals, n.columns[fc], 70, 800));
+      }
+    })();
+    Object.defineProperty(n, '_fitCache', { value: { key: fitKey, fitW: fitW }, enumerable: false, writable: true, configurable: true });
+  }
   var cgN = document.createElement('colgroup');
   var cHead = document.createElement('col'); cHead.style.width = '44px'; cgN.appendChild(cHead);
   n.columns.forEach(function(col, ci) {
@@ -3298,10 +3316,16 @@ function renderTableNoteEditor() {
       tblApplyColW(table, colW);
       if (actInfo) {
         var ai = tbody.querySelector('input.cell-input[data-vs-r="' + actInfo.r + '"][data-vs-c="' + actInfo.c + '"]');
-        if (ai) { ai.value = actInfo.v; ai.focus(); try { ai.setSelectionRange(actInfo.s, actInfo.e); } catch (fe) {} }
+        if (ai) {
+          ai.value = actInfo.v;
+          var wasFocused = document.activeElement && document.activeElement.classList &&
+                           document.activeElement.classList.contains('cell-input');
+          if (wasFocused) { ai.focus(); try { ai.setSelectionRange(actInfo.s, actInfo.e); } catch (fe) {} }
+        }
       }
     }
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
+    if (prevScrollTop !== null && tableWrapper.scrollHeight > prevScrollTop) tableWrapper.scrollTop = prevScrollTop;
     renderVsRows();
     var scrollRAF = null;
     tableWrapper.addEventListener('scroll', function() {
@@ -3342,6 +3366,7 @@ function renderTableNoteEditor() {
     tbody.appendChild(frag);
     tblApplyColW(table, colW);
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
+    if (prevScrollTop !== null && tableWrapper.scrollHeight > prevScrollTop) tableWrapper.scrollTop = prevScrollTop;
   }
 
   // Links area
@@ -7284,7 +7309,7 @@ function setupEvents() {
     currentNote.title = titleInput.value;
     currentNote.updated = Date.now();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function() { dbPut(currentNote); renderSidebar(); }, 300);
+    saveTimer = setTimeout(function() { dbPut(currentNote); clearTimeout(sidebarTimer); sidebarTimer = setTimeout(renderSidebar, 1500); }, 300);
   });
 
   var tagInput = document.getElementById('tag-input');
@@ -14547,7 +14572,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
         if(!idx.items[i].vec) continue;
         var c=cosL(qv,idx.items[i].vec);
         var _lx=lexScore(q,idx.items[i].text,idx.items[i].title);
-        if(c>0.15||_lx>=0.34){
+        if(c>0.15||_lx>=0.34){        
           var _b=0,_bs=0;
           if(__dr){
             var _ds=aiDatesFor(idx.items[i]);
@@ -14567,7 +14592,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       }
       scored.sort(function(a,b){return b.s-a.s;});
       var seen={},hits=[];
-      for(var k2=0;k2<scored.length&&hits.length<8;k2++){
+      for(var k2=0;k2<scored.length&&hits.length<20;k2++){
         var it=idx.items[scored[k2].i];
         if(seen[it.noteId]) continue; // одна строка на заметку — лучшее совпадение
         seen[it.noteId]=1;
