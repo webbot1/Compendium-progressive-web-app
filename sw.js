@@ -2,7 +2,8 @@
 // Стратегия: cache-first с фоновым обновлением.
 // Пока есть кеш — страница открывается мгновенно и работает офлайн;
 // свежая версия с хостинга скачивается в фоне и ляжет в кеш для следующего запуска.
-const CACHE_NAME = 'compendium-v7';
+const CACHE_NAME = 'compendium-v12';
+const CDN_CACHE = 'compendium-cdn-v12';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(
@@ -21,7 +22,7 @@ self.addEventListener('activate', function(e) {
   e.waitUntil(
     caches.keys().then(function(keys) {
       return Promise.all(keys.map(function(key) {
-        if (key !== CACHE_NAME) return caches.delete(key);
+        if (key !== CACHE_NAME && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE && key !== CDN_CACHE) return caches.delete(key);
       }));
     }).then(function() {
       return self.clients.claim();
@@ -30,6 +31,21 @@ self.addEventListener('activate', function(e) {
 });
 
 self.addEventListener('fetch', function(e) {
+    var __U = new URL(e.request.url);
+    if (/cdn\.jsdelivr\.net|huggingface\.co|cdnjs\.cloudflare\.com/.test(__U.hostname)) {
+      e.respondWith(
+        caches.open(CDN_CACHE).then(function(c) {
+          return c.match(e.request).then(function(hit) {
+            var net = fetch(e.request).then(function(r) {
+              if (r && r.ok) { var cl = r.clone(); c.put(e.request, cl); }
+              return r;
+            }).catch(function() { return hit || Response.error(); });
+            return hit || net;
+          });
+        })
+      );
+      return;
+    }
   if (e.request.method !== 'GET') return;
   // обрабатываем только запросы со своего origin
   if (new URL(e.request.url).origin !== self.location.origin) return;
