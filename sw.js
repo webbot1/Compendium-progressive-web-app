@@ -2,7 +2,7 @@
 // Стратегия: cache-first с фоновым обновлением.
 // Пока есть кеш — страница открывается мгновенно и работает офлайн;
 // свежая версия с хостинга скачивается в фоне и ляжет в кеш для следующего запуска.
-const CACHE_NAME = 'compendium-v5';
+const CACHE_NAME = 'compendium-v7';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(

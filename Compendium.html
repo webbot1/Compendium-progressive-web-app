@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix14 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix16 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -439,6 +439,7 @@ a { text-decoration: none; color: var(--accent); }
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 9999; display: none; justify-content: center; align-items: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .modal-overlay.show { display: flex; }
 .modal-overlay > div { box-shadow: var(--shadow-lg) !important; }
+.modal-overlay > div { max-height: calc(var(--app-height, 100vh) - 24px); }
 
 /* macOS-style buttons */
 .btn-primary {
@@ -569,13 +570,13 @@ a { text-decoration: none; color: var(--accent); }
 .fm-colops button.danger { color: var(--danger, #d9534f); }
 @media (max-width: 768px) {
   .col-filter-cell { padding-right: 20px; }
-  .tbl-ctx-menu { left: 8px !important; right: 8px; min-width: 0; max-height: calc(100vh - 16px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .tbl-ctx-menu { left: 8px !important; right: 8px; min-width: 0; max-height: calc(var(--app-height, 100vh) - 16px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .tbl-ctx-menu button.ctx-item { padding: 12px 14px; font-size: 14px; }
   .fm-colops button { padding: 9px 10px; font-size: 13px; }
 }
 
 @media (max-width: 768px) {
-  .tbl-filter-menu { left: 8px !important; right: 8px; min-width: 0; padding: 10px; max-height: calc(100vh - 16px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .tbl-filter-menu { left: 8px !important; right: 8px; min-width: 0; padding: 10px; max-height: calc(var(--app-height, 100vh) - 16px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .tbl-filter-menu .fm-list { max-height: 32vh; }
   .tbl-filter-menu .fm-foot button { padding: 10px 14px; font-size: 13px; }
   .tbl-filter-menu .fm-sort button { padding: 8px; font-size: 13px; }
@@ -588,7 +589,7 @@ a { text-decoration: none; color: var(--accent); }
 .cell-formula:focus { background: rgba(255, 179, 0, .18) !important; }
 [data-theme="dark"] .cell-formula { background: rgba(255, 179, 0, .16) !important; }
 .f-help-overlay { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 10600; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.f-help { background: var(--mac-panel-solid, #fff); color: var(--text-main, #1d1d1f); border: 1px solid var(--border, #e0e0e0); border-radius: 14px; max-width: 760px; width: 100%; max-height: 82vh; overflow: auto; padding: 20px 22px; position: relative; }
+.f-help { background: var(--mac-panel-solid, #fff); color: var(--text-main, #1d1d1f); border: 1px solid var(--border, #e0e0e0); border-radius: 14px; max-width: 760px; width: 100%; max-height: calc(var(--app-height, 100vh) - 40px); overflow: auto; padding: 20px 22px; position: relative; }
 .f-help h2 { margin: 0 90px 10px 0; font-size: 18px; }
 .f-help h3 { margin: 16px 0 6px; font-size: 15px; }
 .f-help p { margin: 6px 0; font-size: 13.5px; line-height: 1.55; }
@@ -684,7 +685,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 @media (max-width: 768px) {
   /* модалка напоминаний — bottom sheet, прижата к низу */
   #rem-modal { align-items: flex-end; }
-  #rem-modal > div { width: 100% !important; max-width: none !important; max-height: 88vh !important; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) !important; border-radius: 14px 14px 0 0; }
+  #rem-modal > div { width: 100% !important; max-width: none !important; max-height: calc(var(--app-height, 100vh) - 16px) !important; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) !important; border-radius: 14px 14px 0 0; }
   #rem-modal > div > h3 { font-size: 17px !important; margin: 0 0 10px !important; }
   /* поля: 16px (без авто-зума на iOS), крупные, на всю ширину */
   #rem-text, #rem-note-search, #rem-dt { font-size: 16px !important; padding: 10px 12px !important; width: 100%; box-sizing: border-box; }
@@ -833,7 +834,7 @@ function applyDeviceMode() {
     document.head.appendChild(devForcedStyle);
   }
   var vp = document.querySelector('meta[name="viewport"]');
-  if (vp) vp.setAttribute('content', deviceMode === 'pc' ? 'width=1024, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+  if (vp) vp.setAttribute('content', deviceMode === 'pc' ? 'width=1024, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content');
   document.documentElement.setAttribute('data-device-mode', deviceMode);
   if (deviceMode === 'pc') {
     var sb = document.getElementById('sidebar');
@@ -1092,7 +1093,7 @@ try { applyDeviceMode(); } catch(e) {}
   </div>
 </div>
 <div class="modal-overlay" id="tpl-modal">
-  <div style="background:var(--modal-bg);padding:24px;border-radius:var(--radius);width:90%;max-width:420px;max-height:88vh;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;box-sizing:border-box;">
+  <div style="background:var(--modal-bg);padding:24px;border-radius:var(--radius);width:90%;max-width:420px;max-height:calc(var(--app-height, 100vh) - 24px);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;box-sizing:border-box;">
     <h3 id="tpl-modal-title" style="margin:0 0 12px;color:var(--text-main);flex-shrink:0;">Выберите шаблон</h3>
     <input id="tpl-search" type="text" placeholder="🔍 Поиск шаблона…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:7px 10px;margin-bottom:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;flex-shrink:0;">
     <div id="tpl-search-empty" style="display:none;margin-bottom:8px;color:var(--text-secondary);font-size:13px;text-align:center;flex-shrink:0;">Шаблон не найден</div>
@@ -1303,11 +1304,17 @@ function updateThemeSwitcher() {
 
 // ===================== App height =====================
 function setAppHeight() {
-  if (window.visualViewport) {
-    document.documentElement.style.setProperty('--app-height', window.visualViewport.height + 'px');
-  } else {
-    document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+  var pc = (typeof deviceMode !== 'undefined' && deviceMode === 'pc');
+  var h = window.innerHeight;
+  if (!pc && window.visualViewport) {
+    var vv = window.visualViewport;
+    var zoomed = (vv.scale || 1) > 1.01;
+    var dh = window.innerHeight - vv.height;
+    // visualViewport учитываем, только если страница не отмасштабирована щипком
+    // и высота реально изменилась (клавиатура без resizes-content, iOS)
+    if (!zoomed && dh > 2) h = Math.max(240, Math.round(vv.height));
   }
+  document.documentElement.style.setProperty('--app-height', h + 'px');
 }
 window.addEventListener('resize', setAppHeight);
 window.addEventListener('orientationchange', function() { setTimeout(setAppHeight, 100); });
@@ -1315,6 +1322,16 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', setAppHeight);
   window.visualViewport.addEventListener('scroll', setAppHeight);
 }
+// при фокусе в поле ввода — докрутить к нему после подъёма клавиатуры
+document.addEventListener('focusin', function(e) {
+  var t = e.target;
+  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
+    setTimeout(function() {
+      try { t.scrollIntoView({ block: 'nearest' }); } catch (e1) { try { t.scrollIntoView(false); } catch (e2) {} }
+      setAppHeight();
+    }, 250);
+  }
+});
 
 // ===================== Helpers =====================
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -1518,7 +1535,7 @@ function notesModalOpen() {
     ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.id = 'notes-all-modal';
-    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:80vh;display:flex;flex-direction:column;box-sizing:border-box;">'
+    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
       + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'
       + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все заметки</h3>'
       + '<input id="notes-modal-search" type="text" placeholder="Поиск по заголовку и тексту…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
@@ -5043,7 +5060,7 @@ function olapSnapDialog() {
   var ov = document.createElement('div'); ov.id = 'olap-snap-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:640px;width:100%;max-height:82vh;overflow:auto;padding:16px;';
+  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:640px;width:100%;max-height:calc(var(--app-height, 100vh) - 24px);overflow:auto;padding:16px;';
   var selA = -1, selB = -1;
   function esc(x) { x = String(x); return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function render() {
@@ -5100,7 +5117,7 @@ function olapSnapCompareDialog(sa, sb) {
   var ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:760px;width:100%;max-height:82vh;overflow:auto;padding:16px;';
+  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:760px;width:100%;max-height:calc(var(--app-height, 100vh) - 24px);overflow:auto;padding:16px;';
   function esc(x) { x = String(x); return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function mrows(sn) { var m = {}; (sn.cap.rows || []).forEach(function(r) { m[r.label] = r.vals; }); return m; }
   var A = mrows(sa), B = mrows(sb);
@@ -5144,7 +5161,7 @@ function olapCompsView(c) {
   var ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:760px;width:100%;max-height:82vh;overflow:auto;padding:16px;';
+  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:760px;width:100%;max-height:calc(var(--app-height, 100vh) - 24px);overflow:auto;padding:16px;';
   function esc(x) { x = String(x); return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   var h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><b style="flex:1;font-size:15px;">⚖️ ' + esc(c.name) + '</b><button class="olap-btn" id="cpvc">✕</button></div>';
   h += '<p class="olap-hint">' + esc(c.aName || '') + ' → ' + esc(c.bName || '') + ' · ' + esc(c.date || '') + '</p>';
@@ -5202,7 +5219,7 @@ function olapChartDialog() {
   var ov = document.createElement('div'); ov.id = 'olap-chart-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:16px;';
+  box.style.cssText = 'background:var(--mac-panel-solid,#ffffff);color:var(--text-main);border-radius:14px;box-shadow:var(--shadow-lg);max-width:860px;width:100%;max-height:calc(var(--app-height, 100vh) - 24px);overflow:auto;padding:16px;';
   box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><b style="flex:1;font-size:16px;">📈 График по кубу</b><button class="olap-btn" id="ch-close">✕</button></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">'
     + '<select id="ch-m" class="olap-f-col">' + numIdx.map(function(mi2) { return '<option value="' + mi2 + '">' + olapEsc(labels[mi2] || 'Мера ' + (mi2 + 1)) + '</option>'; }).join('') + '</select>'
@@ -8140,7 +8157,7 @@ function dashTemplateMenu() {
   ov.className = 'modal-overlay';
   ov.style.zIndex = '12000';
   ov.classList.add('show');
-  ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:520px;max-width:90%;max-height:80vh;display:flex;flex-direction:column;box-sizing:border-box;">'
+  ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:520px;max-width:90%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
     + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><h3 style="margin:0;font-size:16px;">Шаблоны дашбордов</h3>'
     + '<button class="btn-secondary" id="dash-tpl-close" style="margin-left:auto;">Готово</button></div>'
     + '<div id="dash-tpl-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;"></div></div>';
@@ -8746,7 +8763,7 @@ function tagsModalOpen() {
     ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.id = 'tags-all-modal';
-    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:80vh;display:flex;flex-direction:column;box-sizing:border-box;">'
+    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
       + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'
       + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все теги</h3>'
       + '<input id="tags-modal-search" type="text" placeholder="Поиск тега…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
@@ -13084,7 +13101,7 @@ function plModalEnsure(){
   plModalOv = document.createElement('div');
   plModalOv.className = 'modal-overlay';
   plModalOv.id = 'pl-tasks-modal';
-  plModalOv.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:620px;max-width:94%;max-height:82vh;display:flex;flex-direction:column;box-sizing:border-box;">'
+  plModalOv.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:620px;max-width:94%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
     +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">'
     +'<h3 style="margin:0;font-size:16px;white-space:nowrap;">📋 Все задачи</h3>'
     +'<input id="plm-search" class="plm-search" type="text" placeholder="Поиск задачи…">'
@@ -13469,7 +13486,7 @@ function ensureModal() {
   if (modal) return;
   modal = document.createElement('div');
   modal.className = 'modal-overlay'; modal.id = 'rem-modal';
-  modal.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:480px;max-width:92%;max-height:84vh;overflow-y:auto;box-shadow:var(--shadow-lg);font-size:14px;">'
+  modal.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:480px;max-width:92%;max-height:calc(var(--app-height, 100vh) - 24px);overflow-y:auto;box-shadow:var(--shadow-lg);font-size:14px;">'
     + '<h3 style="margin:0 0 10px;">🔔 Напоминания</h3>'
     + '<div id="rem-ntperm" style="margin-bottom:8px;display:none;"></div>'
     + '<details id="rem-list-details" open style="margin-bottom:10px;"><summary id="rem-list-sum" style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text-secondary);padding:8px 0;user-select:none;-webkit-user-select:none;box-sizing:border-box;">Активные напоминания</summary><div id="rem-list" style="margin-top:4px;max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div></details>'
@@ -14572,7 +14589,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
         if(!idx.items[i].vec) continue;
         var c=cosL(qv,idx.items[i].vec);
         var _lx=lexScore(q,idx.items[i].text,idx.items[i].title);
-        if(c>0.15||_lx>=0.34){        
+        if(c>0.06||_lx>=0.15){
           var _b=0,_bs=0;
           if(__dr){
             var _ds=aiDatesFor(idx.items[i]);
@@ -15200,7 +15217,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     var ov=document.createElement('div');
     ov.className='modal-overlay show'; ov.style.zIndex='11000';
     var box=document.createElement('div');
-    box.style.cssText='background:var(--modal-bg);padding:22px;border-radius:var(--radius);width:92%;max-width:540px;box-shadow:var(--shadow-lg);color:var(--text-main);max-height:85vh;overflow-y:auto;';
+    box.style.cssText='background:var(--modal-bg);padding:22px;border-radius:var(--radius);width:92%;max-width:540px;box-shadow:var(--shadow-lg);color:var(--text-main);max-height:calc(var(--app-height, 100vh) - 24px);overflow-y:auto;';
     box.innerHTML='<h2 style="margin:0 0 8px;font-size:18px;">📦 '+(EN?'Offline package':'Офлайн-пакет')+'</h2>'
       +'<p style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);">'+(EN?'One file with all offline caches: libraries (SQL.js, Excel, transformers.js), ONNX engine and AI model files. Export → flash drive → import on the new device — the app then runs fully offline. Notes are transferred separately (Export/Import).':'Один файл со всеми офлайн-кешами: библиотеки (SQL.js, Excel, transformers.js), движок ONNX и файлы AI-модели. Экспорт → флешка → импорт на новом устройстве — и приложение полностью работает без интернета. Сами заметки переносятся отдельно (Экспорт/Импорт).')+'</p>'
       +'<div id="pkg-list" style="font-size:13px;color:var(--text-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:10px;background:var(--bg-secondary);">'+(EN?'Checking…':'Проверяю…')+'</div>'
