@@ -20,6 +20,13 @@
    - POST /api/push -> {ok, total, totalNotes, counts, ...}
 
   v6: AI-эндпоинты /api/ai/* (Ollama: эмбеддинги, RAG-чат со стримом)
+
+  v7 (aifix29):
+   - Access-Control-Allow-Private-Network: true (Private Network Access, Chrome 130-141)
+   - лимит тела POST поднят до 512 МБ
+   - push принимает clearTombs: true — снимает все могилки (заметки/шаблоны/напоминания)
+   - GET /api/stats — сколько заметок и могилок на сервере
+   - каждый push пишется в консоль сервера
 */
 "use strict";
 
@@ -492,6 +499,9 @@ function setCORS(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  // Разрешаем приватным (локальным) адресатам отвечать публичной странице.
+  // Нужен для Chrome 130–141 (Private Network Access); на Chrome 142+ не мешает.
+  res.setHeader("Access-Control-Allow-Private-Network", "true");
 }
 
 function sendJson(res, code, obj) {
@@ -505,7 +515,7 @@ function readBody(req, cb) {
   var size = 0;
   req.on("data", function (c) {
     size += c.length;
-    if (size > 50 * 1024 * 1024) { req.destroy(); return; }
+    if (size > 512 * 1024 * 1024) { req.destroy(); return; }
     chunks.push(c);
   });
   req.on("end", function () {
@@ -590,6 +600,14 @@ var server = http.createServer(function (req, res) {
       var action = url.replace(/^\/api\//, "");
 
       if (action === "push" || action === "sync" || action === "merge") {
+        // clearTombs: клиент просит снять все отметки удаления (восстановление
+        // после потерянных push-ов, когда пустой сервер с могилками стирал данные)
+        var clearedTombs = 0, clearedTplTombs = 0, clearedRemTombs = 0;
+        if (payload.clearTombs) {
+          clearedTombs = db.deleted.length; db.deleted = [];
+          clearedTplTombs = db.tplDeleted.length; db.tplDeleted = [];
+          clearedRemTombs = db.remDeleted.length; db.remDeleted = [];
+        }
         var deletedIds = [];
         if (Array.isArray(payload.deletedIds)) deletedIds = payload.deletedIds;
         else if (Array.isArray(payload.deleted)) deletedIds = payload.deleted;
@@ -648,10 +666,11 @@ var server = http.createServer(function (req, res) {
         }
 
         saveDb();
+        console.log("[push] \u043F\u0440\u0438\u043D\u044F\u0442\u043E: +" + stats.added + " \u043D\u043E\u0432\u044B\u0445, ~" + stats.merged + " \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E, " + stats.skipped + " \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E, \u043C\u043E\u0433\u0438\u043B\u043E\u043A: +" + addedTombs + (payload.clearTombs ? " (-" + clearedTombs + " \u0441\u043D\u044F\u0442\u043E)" : "") + ", \u0448\u0430\u0431\u043B\u043E\u043D\u043E\u0432 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435: " + db.templates.length + ", \u0432\u0441\u0435\u0433\u043E \u0437\u0430\u043C\u0435\u0442\u043E\u043A: " + db.notes.length);
         sendJson(res, 200, {
           ok: true,
           serverTime: Date.now(),
-          counts: { added: stats.added, merged: stats.merged, skipped: stats.skipped, tombs: addedTombs },
+          counts: { added: stats.added, merged: stats.merged, skipped: stats.skipped, tombs: addedTombs, cleared: clearedTombs },
           templatesCount: db.templates.length,
           tpl: { added: tplStats.added, updated: tplStats.updated, skipped: tplStats.skipped, tombs: addedTplTombs },
           rem: remStats,
@@ -681,6 +700,22 @@ var server = http.createServer(function (req, res) {
       notes: db.notes.length,
       notesCount: db.notes.length,
       remindersCount: db.reminders.length
+    });
+    return;
+  }
+
+  // Диагностика: что реально лежит на сервере
+  if (url === "/api/stats") {
+    sendJson(res, 200, {
+      ok: true,
+      serverTime: Date.now(),
+      notes: db.notes.length,
+      deleted: db.deleted.length,
+      tombSample: db.deleted.slice(0, 30).map(function (d) { return { id: d.id, at: d.at }; }),
+      templates: db.templates.length,
+      tplDeleted: db.tplDeleted.length,
+      reminders: db.reminders.length,
+      remDeleted: db.remDeleted.length
     });
     return;
   }
@@ -762,7 +797,7 @@ server.listen(PORT, "0.0.0.0", function () {
       }
     }
   } catch (e) {}
-  console.log("Compendium Sync Server v6 запущен");
+  console.log("Compendium Sync Server v7 запущен");
   console.log("  Локально:  http://localhost:" + PORT);
   nets.forEach(function (u) { console.log("  В сети:    " + u); });
   console.log("  База:      " + DB_FILE);

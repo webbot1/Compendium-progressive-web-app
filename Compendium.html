@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix25 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix29 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -943,6 +943,7 @@ try { applyDeviceMode(); } catch(e) {}
         <div id="sync-status" style="margin-top:4px;font-size:11px;color:var(--text-secondary);">офлайн</div>
         <button id="sync-wipe-btn" style="width:100%;margin-top:6px;border:none;border-radius:var(--radius-sm);background:rgba(255,59,48,0.12);color:var(--danger);font-size:12px;padding:5px;cursor:pointer;">&#128465; Очистить базу</button>
         <button id="sync-wipe-local-btn" style="width:100%;margin-top:4px;border:none;border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:12px;padding:5px;cursor:pointer;">&#129529; Очистить это устройство</button>
+        <button id="sync-push-all-btn" style="width:100%;margin-top:4px;border:none;border-radius:var(--radius-sm);background:rgba(52,199,89,0.15);color:var(--success);font-size:12px;padding:5px;cursor:pointer;" title="Отправить все заметки этого устройства на сервер и снять на сервере все отметки удаления">&#10548; Отправить всё на сервер</button>
         </div>
       </div>
       <script>
@@ -7490,6 +7491,27 @@ function syncAddr() {
   var a = String(localStorage.getItem('sg_sync_addr') || '').trim();
   return a.replace(/\/+$/, '');
 }
+// Объявление адресного пространства для запросов к серверу в приватной сети:
+// страница отдаётся с публичного HTTPS-адреса, а сервер синхронизации живёт в локальной сети.
+// Chrome 142+ требует targetAddressSpace:'local' (разрешение Local Network Access,
+// заодно снимает блокировку mixed content для http-адреса в локальной сети).
+// Старые браузеры неизвестную опцию молча игнорируют — поведение не меняется.
+function syncNetOpts(opts) {
+  try {
+    var h = String(syncAddr() || '').toLowerCase();
+    h = h.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+    if (!h) return opts;
+    if (h === 'localhost' || h === '::1' || h === '[::1]' || /^127(\.\d+){3}$/.test(h)) { opts.targetAddressSpace = 'loopback'; return opts; }
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+      var p = h.split('.');
+      var ok = p.every(function (x) { var n = parseInt(x, 10); return String(n) === x && n >= 0 && n <= 255; });
+      if (ok && (p[0] === 10 || (p[0] === 172 && +p[1] >= 16 && +p[1] <= 31) || (p[0] === 192 && p[1] === 168))) opts.targetAddressSpace = 'local';
+    } else if (h.indexOf('.local') !== -1 || h.indexOf('.lan') !== -1 || h.indexOf('.internal') !== -1) {
+      opts.targetAddressSpace = 'local';
+    }
+  } catch (e) {}
+  return opts;
+}
 function setSyncStatus(txt, isErr) {
   var el = document.getElementById('sync-status');
   if (el) { el.textContent = txt; el.style.color = isErr ? 'var(--danger)' : 'var(--text-secondary)'; }
@@ -7634,11 +7656,10 @@ async function wipeAllData() {
   var addr = syncAddr();
   if (addr) {
     try {
-      var pr = await fetch(addr + '/api/push', {
+      var pr = await fetch(addr + '/api/push', syncNetOpts({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notes: [], deleted: delQ, templates: [], tplDeleted: tplDelQ, remDeleted: (window.remBridge ? window.remBridge.tombs() : []), at: nowMs })
-      });
+      }));
       if (pr.ok) {
         localStorage.setItem('sg_sync_del', '[]');
         localStorage.setItem('sg_sync_tpl_del', '[]');
@@ -7741,7 +7762,7 @@ async function syncNow(manual) {
   }
   setSyncStatus('Синхронизация\u2026');
   try {
-    var res = await fetch(addr + '/api/pull', { cache: 'no-store' });
+    var res = await fetch(addr + '/api/pull', syncNetOpts({ cache: 'no-store' }));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     var data = await res.json();
     var tomb = data.tombstones || {};
@@ -7854,14 +7875,21 @@ async function syncNow(manual) {
     var pushRes = null;
     var remOut = (window.remBridge && window.remBridge.pendingPush) ? window.remBridge.pendingPush() : [];
     var remDelQ = (window.remBridge ? window.remBridge.tombs() : []).filter(function (d) { return d && d.id && remTombsSv[d.id] === undefined; });
+    // push без заголовка Content-Type: запрос остаётся «простым», без preflight —
+    // так POST к локальному серверу не режется Local Network Access на новых Chrome.
+    // Тело уходит пачками по 120 заметок: сбой одной пачки не убивает всю отправку.
+    var PUSH_BATCH = 120;
     if (out.length || delQ.length || tplOut.length || tplDelQ.length || remOut.length || remDelQ.length) {
-      var pr = await fetch(addr + '/api/push', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: out, deleted: delQ, templates: tplOut, tplDeleted: tplDelQ, reminders: remOut, remDeleted: remDelQ, at: Date.now() })
-      });
-      if (!pr.ok) throw new Error('push HTTP ' + pr.status);
-      pushRes = await pr.json();
+      var nb = Math.max(1, Math.ceil(out.length / PUSH_BATCH) || 1);
+      for (var bi = 0; bi < nb; bi++) {
+        var chunk = out.slice(bi * PUSH_BATCH, (bi + 1) * PUSH_BATCH);
+        var pr = await fetch(addr + '/api/push', syncNetOpts({
+          method: 'POST',
+          body: JSON.stringify({ notes: chunk, deleted: (bi === 0 ? delQ : []), templates: (bi === 0 ? tplOut : []), tplDeleted: (bi === 0 ? tplDelQ : []), reminders: (bi === 0 ? remOut : []), remDeleted: (bi === 0 ? remDelQ : []), at: Date.now() })
+        }));
+        if (!pr.ok) throw new Error('push HTTP ' + pr.status + ' (\u043F\u0430\u0447\u043A\u0430 ' + (bi + 1) + '/' + nb + ')');
+        pushRes = await pr.json();
+      }
     }
     seen = {};
     for (i = 0; i < notes.length; i++) seen[notes[i].id] = Number(notes[i].updated || notes[i].created || 0);
@@ -7893,6 +7921,73 @@ async function syncNow(manual) {
     if (manual) alert('\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C: ' + (e && e.message ? e.message : e));
   }
 }
+// Принудительная отправка ВСЕХ данных этого устройства на сервер.
+// Сначала снимает все могилки на сервере (clearTombs) — иначе пустой сервер
+// со старыми могилками «стирал» бы заметки на всех устройствах при pull.
+// Затем отправляет заметки/шаблоны/напоминания пачками. Нужен для восстановления
+// после потерянных push-ов: сервер снова принимает всё содержимое устройств.
+async function pushAllNow() {
+  var addr = syncAddr();
+  if (!addr) { alert('\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u0430\u0434\u0440\u0435\u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u0432 \u043F\u043E\u043B\u0435 \u043F\u0430\u043D\u0435\u043B\u0438 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438.'); return; }
+  var L = (window.__i18nLang || 'ru');
+  var okGo = confirm(L === 'en'
+    ? 'Send ALL notes of this device to the server and lift ALL deletion marks on it? The server copy will match this device.'
+    : '\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0412\u0421\u0415 \u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u044D\u0442\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 \u0438 \u0441\u043D\u044F\u0442\u044C \u043D\u0430 \u043D\u0451\u043C \u0432\u0441\u0435 \u043E\u0442\u043C\u0435\u0442\u043A\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u044F? \u041A\u043E\u043F\u0438\u044F \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u0442\u0430\u043D\u0435\u0442 \u0440\u0430\u0432\u043D\u0430 \u044D\u0442\u043E\u043C\u0443 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443.');
+  if (!okGo) return;
+  setSyncStatus(L === 'en' ? 'Full push: sending\u2026' : '\u041F\u043E\u043B\u043D\u0430\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430: \u0438\u0434\u0451\u0442\u2026');
+  try {
+    // упаковать служебные OLAP/напоминания-заметки перед отправкой (как в syncNow)
+    try { olapSvcPack('olap-snap', 'olap-snapshots'); } catch (ePA1) {}
+    try { olapSvcPack('olap-comp', 'olap-comparisons'); } catch (ePA2) {}
+    try { if (typeof cadSvcPack === 'function') cadSvcPack(); } catch (ePA3) {}
+    var all = notes.slice();
+    var BATCH = 120;
+    var nb = Math.max(1, Math.ceil(all.length / BATCH) || 1);
+    var lastRes = null, added = 0, merged = 0;
+    for (var bi = 0; bi < nb; bi++) {
+      var chunk = all.slice(bi * BATCH, (bi + 1) * BATCH);
+      setSyncStatus(L === 'en' ? 'Full push: ' + (bi + 1) + '/' + nb : '\u041F\u043E\u043B\u043D\u0430\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430: ' + (bi + 1) + '/' + nb);
+      var pr = await fetch(addr + '/api/push', syncNetOpts({
+        method: 'POST',
+        body: JSON.stringify({
+          notes: chunk,
+          deleted: [],
+          clearTombs: bi === 0,
+          templates: (bi === 0 ? templates.slice() : []),
+          tplDeleted: [],
+          reminders: (bi === 0 ? (window.remBridge ? window.remBridge.getAll() : []) : []),
+          remDeleted: [],
+          at: Date.now()
+        })
+      }));
+      if (!pr.ok) throw new Error('HTTP ' + pr.status + ' (\u043F\u0430\u0447\u043A\u0430 ' + (bi + 1) + '/' + nb + ')');
+      lastRes = await pr.json();
+      if (lastRes && lastRes.counts) { added += (lastRes.counts.added || 0); merged += (lastRes.counts.merged || 0); }
+    }
+    // очереди могилок локально больше не нужны: сервер принял всё как есть
+    localStorage.setItem('sg_sync_del', '[]');
+    localStorage.setItem('sg_sync_tpl_del', '[]');
+    try { if (window.remBridge) window.remBridge.clearTombs(); } catch (eCT) {}
+    // помечаем всё как отправленное, чтобы обычная синхронизация не переливала заново
+    var seenAll = {};
+    for (var i = 0; i < notes.length; i++) seenAll[notes[i].id] = Number(notes[i].updated || notes[i].created || 0);
+    localStorage.setItem('sg_sync_seen', JSON.stringify(seenAll));
+    localStorage.setItem('sg_sync_last', String(Date.now()));
+    var seenTAll = {};
+    for (var j = 0; j < templates.length; j++) seenTAll[templates[j].id] = Number(templates[j].created || 0);
+    localStorage.setItem('sg_sync_tpl_seen', JSON.stringify(seenTAll));
+    localStorage.setItem('sg_sync_tpl_last', String(Date.now()));
+    try { if (window.remBridge) window.remBridge.markSeen(); } catch (eMS) {}
+    var tot = (lastRes && lastRes.totalNotes !== undefined) ? lastRes.totalNotes : '?';
+    setSyncStatus(L === 'en'
+      ? 'Full push done: +' + added + ' new, ~' + merged + ' upd \u00B7 server: ' + tot + ' notes'
+      : '\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E: +' + added + ' \u043D\u043E\u0432\u044B\u0445, ~' + merged + ' \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u00B7 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435: ' + tot + ' \u0437\u0430\u043C\u0435\u0442\u043E\u043A');
+    syncLogAction('\u043F\u043E\u043B\u043D\u0430\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430', '+' + all.length);
+  } catch (e) {
+    setSyncStatus((L === 'en' ? 'Full push failed: ' : '\u041F\u043E\u043B\u043D\u0430\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C: ') + (e && e.message ? e.message : e), true);
+    alert((L === 'en' ? 'Full push failed: ' : '\u041F\u043E\u043B\u043D\u0430\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C: ') + (e && e.message ? e.message : e));
+  }
+}
 function initSyncUI() {
   var addr = document.getElementById('sync-addr');
   var btnS = document.getElementById('sync-btn');
@@ -7903,7 +7998,7 @@ function initSyncUI() {
   btnT.onclick = function () {
     localStorage.setItem('sg_sync_addr', addr.value.trim());
     setSyncStatus('\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0441\u0432\u044F\u0437\u0438\u2026');
-    fetch(syncAddr() + '/api/ping', { cache: 'no-store' })
+    fetch(syncAddr() + '/api/ping', syncNetOpts({ cache: 'no-store' }))
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (j) { setSyncStatus('\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u00B7 \u0437\u0430\u043C\u0435\u0442\u043E\u043A: ' + (j.notes !== undefined ? j.notes : '?')); })
       .catch(function (e) { setSyncStatus('\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442: ' + (e && e.message ? e.message : ''), true); });
@@ -7912,6 +8007,8 @@ function initSyncUI() {
   if (btnW) btnW.onclick = function () { wipeAllData(); };
   var btnWL = document.getElementById('sync-wipe-local-btn');
   if (btnWL) btnWL.onclick = function () { wipeLocalData(); };
+  var btnPA = document.getElementById('sync-push-all-btn');
+  if (btnPA) btnPA.onclick = function () { pushAllNow(); };
   if (localStorage.getItem('sg_sync_addr')) syncNow(false);
   if (syncTimer) clearInterval(syncTimer);
   syncTimer = setInterval(function () { if (localStorage.getItem('sg_sync_addr')) syncNow(false); }, 5 * 60 * 1000);
@@ -14291,7 +14388,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     // PULL: забираем серверный кеш, если он построен на текущем наборе заметок и свежее локального
     var remote=null;
     try{
-      var r=await fetch(addr+'/api/ai-idx',{cache:'no-store'});
+      var r=await fetch(addr+'/api/ai-idx',syncNetOpts({cache:'no-store'}));
       if(r.ok){ var j=await r.json(); remote=(j&&j.data)||null; }
       else if(r.status!==404){ throw new Error('HTTP '+r.status); }
     }catch(eS){ localSub((EN?'Cache sync failed: ':'Кеш: не удалось синхронизировать: ')+(eS&&eS.message?eS.message:eS)); return; }
@@ -14307,7 +14404,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     // PUSH: отправляем свой кеш, если он свежее серверного
     if(haveLocal&&localSigOk&&(!rData||!rSigOk||Number(localEntry.data.built||0)>Number(rData.built||0))){
       try{
-        var pr=await fetch(addr+'/api/ai-idx-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bundle:localEntry})});
+        var pr=await fetch(addr+'/api/ai-idx-push',syncNetOpts({method:'POST',body:JSON.stringify({bundle:localEntry})}));
         if(pr.ok) pushed=true;
       }catch(eP){}
     }
