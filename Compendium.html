@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix23 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix25 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -14390,7 +14390,19 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   async function ensureLocalIndex(){
     var sig=localSig(notes);
-    if(localIndex && localIndex.sig===sig) return localIndex;
+    /*FIX(aifix24): BM-25 — текстовый индекс без модели (embedTexts не вызывается вовсе)*/
+    if(aiSearchMode==='bm25'){
+      if(localIndex && localIndex.textOnly && localIndex.sig===sig) return localIndex;
+      localIndex={sig:sig,textOnly:true,items:[]};
+      var ns=(typeof dbGetAll==='function')?await dbGetAll():notes;
+      for(var t0=0;t0<ns.length;t0++){
+        var n0=ns[t0]; if(!n0||!n0.id) continue;
+        var tx=noteTextLocal(n0); if(!tx||!tx.trim()) continue;
+        localIndex.items.push({noteId:n0.id,title:n0.title||'Без названия',text:tx.slice(0,600)});
+      }
+      return localIndex;
+    }
+    if(localIndex && !localIndex.textOnly && localIndex.sig===sig) return localIndex;
     var cacheKey='idx2_'+curModelId, cached=null;
     try{ cached=await idbGet(cacheKey); }catch(e){}
     if(cached && Array.isArray(cached.items)){ // защита от смешанных векторов: все векторы кеша — одной размерности
@@ -14659,9 +14671,25 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   var AI_SEARCH_MODES=['vec','bm25','hybrid'];
   var aiSearchMode='vec';
   try{ var _asm=localStorage.getItem('ai_search_mode'); if(AI_SEARCH_MODES.indexOf(_asm)>=0) aiSearchMode=_asm; }catch(eSM0){}
+  /*FIX(aifix24): в режиме BM-25 модель-эмбеддер не нужна — обходим все её загрузки*/
+  function aiSearchNeedsModel(){ return aiSearchMode!=='bm25'; }
   var bmCache={sig:null,docs:null,df:null,N:0,avgdl:0};
+  /*FIX(aifix25): CJK-токенизация для BM-25. В китайском/японском нет пробелов,
+    поэтому иероглифы и кана идут униграммами + биграммами (схема CJK Bigram, как в Lucene):
+    запрос из двух иероглифов найдётся и внутри длинной фразы: биграмма из него присутствует и в запросе, и в документе.
+    Корейские слоги (ховгыль) добавлены в словесный класс — в корейском пробелы есть.
+    Латиница/кириллица/цифры работают как раньше. */
   function bmTokenize(t){
-    return String(t||'').toLowerCase().split(/[^0-9a-zа-яё]+/).filter(function(w){ return w.length>2||/\d/.test(w); });
+    var s=String(t||'').toLowerCase(), out=[], m;
+    var wr=/[0-9a-z\u0400-\u04ff\u0500-\u052f\uac00-\ud7af]+/g;
+    while((m=wr.exec(s))!==null){ if(m[0].length>2||/\d/.test(m[0])) out.push(m[0]); }
+    var cj=/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
+    while((m=cj.exec(s))!==null){
+      var run=m[0], j;
+      for(j=0;j<run.length;j++) out.push(run.charAt(j));
+      for(j=0;j<run.length-1;j++) out.push(run.substring(j,j+2));
+    }
+    return out;
   }
   function bmEnsure(idx){
     var sig=idx.sig+'#'+idx.items.length;
@@ -14706,7 +14734,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     input.value='';
     hist.push({role:'user',text:q}); render(); save();
     localBusy=true; localAbort=false; send.classList.add('hidden'); stop.classList.remove('hidden');
-    if(!aiWorkerInited) localSub(EN?'First run: preparing the model — up to a couple of minutes, no need to stop…':'Первый запуск: готовлю модель — до пары минут, не останавливайте…');
+    if(!aiWorkerInited && aiSearchNeedsModel()) localSub(EN?'First run: preparing the model — up to a couple of minutes, no need to stop…':'Первый запуск: готовлю модель — до пары минут, не останавливайте…');
     try{
       var idx=await ensureLocalIndex();
       if(localAbort) throw new Error('aborted');
@@ -14719,9 +14747,12 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       var __st=aiQueryStatuses(q);
       if(__st&&__st.length){ var __sw=aiStatusWords(__st); if(__sw) searchQ+=' '+__sw; }
       var __stMap=null;
-      var qrows=await embedTexts([searchQ],'q');
-      if(localAbort) throw new Error('aborted');
-      var qv=qrows[0];
+      var qv=null; /*FIX(aifix24): в BM-25 эмбеддинг запроса не вычисляем — модель не трогаем*/
+      if(aiSearchNeedsModel()){
+        var qrows=await embedTexts([searchQ],'q');
+        if(localAbort) throw new Error('aborted');
+        qv=qrows[0];
+      }
       localSub(EN?'Searching…':'Ищу…');
       await new Promise(function(r){ setTimeout(r,30); });
       var scored=[];
@@ -14729,7 +14760,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       var __bmMx=0;
       if(__bmAll){ for(var _bm0=0;_bm0<__bmAll.length;_bm0++) if(__bmAll[_bm0]>__bmMx) __bmMx=__bmAll[_bm0]; }
       for(var i=0;i<idx.items.length;i++){
-        var c=(idx.items[i].vec)?cosL(qv,idx.items[i].vec):0;
+        var c=(qv && idx.items[i].vec)?cosL(qv,idx.items[i].vec):0;
         var _lx=lexScore(q,idx.items[i].text,idx.items[i].title);
         var _bm=__bmAll?__bmAll[i]:0;
         var _pass;
@@ -14771,7 +14802,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       else lines=EN?'Found in these notes:':'Нашлось в этих заметках:';
       hist.push({role:'bot',text:lines,src:hits,notesOnly:true});
       save(); render();
-      localSub((EN?'Local search ('+curM().name+'), index: ':'Локальный поиск ('+curM().name+'), индекс: ')+idx.items.length+(EN?' fragments':' фрагментов'));
+      localSub((EN?'Local search ('+(aiSearchMode==='bm25'?'BM-25':curM().name)+'), index: ':'Локальный поиск ('+(aiSearchMode==='bm25'?'BM-25':curM().name)+'), индекс: ')+idx.items.length+(EN?' fragments':' фрагментов'));
     }catch(e){
       if(e&&e.message==='aborted'){ hist.push({role:'bot',text:EN?'Stopped':'Остановлено'}); save(); render(); }
       else{
@@ -14819,6 +14850,8 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   if(searchBtn) searchBtn.addEventListener('click',function(){
     aiSearchMode=(aiSearchMode==='vec')?'bm25':(aiSearchMode==='bm25'?'hybrid':'vec');
     applySearchMode();
+    /*FIX(aifix24): вернулись из BM-25 в векторный/гибрид — воркер с моделью нужен, прогреваем*/
+    if(aiSearchMode!=='bm25' && !aiWorkerInited){ try{ aiWorkerInitOnce().catch(function(){}); }catch(eSW){} }
     localSub((EN?'Search mode: ':'Режим поиска: ')+({vec:'векторный (e5)',bm25:'BM-25 (по словам)',hybrid:'гибрид (вектор + BM-25)'})[aiSearchMode]);
   });
   applySearchMode();
@@ -14889,10 +14922,10 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   send.addEventListener('click',ask);
   input.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); ask(); } });
   document.getElementById('ai-clear').addEventListener('click',function(){hist=[];save();render();});
-  document.getElementById('btn-ai').addEventListener('click',function(){ switchView('ai'); setTimeout(function(){applyMode();render();},50); try{ if(!aiWorkerInited){ localSub(EN?'Warming up the model in the background…':'Прогреваю модель в фоне…'); aiWorkerInitOnce().catch(function(){}); } }catch(ePW0){} });
+  document.getElementById('btn-ai').addEventListener('click',function(){ switchView('ai'); setTimeout(function(){applyMode();render();},50); try{ if(!aiWorkerInited){ if(aiSearchNeedsModel()){ localSub(EN?'Warming up the model in the background…':'Прогреваю модель в фоне…'); aiWorkerInitOnce().catch(function(){}); } else { localSub(EN?'BM-25 mode — the model is not needed.':'Режим BM-25 — модель не нужна.'); } } }catch(ePW0){} });
   /*FIX(aifix21): прогрев модели через 4 с после старта приложения — к первому запросу init уже завершён,
     первый запрос перестаёт платить за холодный старт целиком*/
-  setTimeout(function(){ try{ if(!aiWorkerInited){ aiWorkerInitOnce().catch(function(){}); } }catch(eW1){} },4000);
+  setTimeout(function(){ try{ if(!aiWorkerInited && aiSearchNeedsModel()){ aiWorkerInitOnce().catch(function(){}); } }catch(eW1){} },4000);
   var cBtnE=document.getElementById('ai-cache-export'), cBtnI=document.getElementById('ai-cache-import'), cBtnS=document.getElementById('ai-cache-sync'), cFile=document.getElementById('ai-cache-file');
   if(cBtnE) cBtnE.addEventListener('click',aiCacheDownload);
   if(cBtnI&&cFile){ cBtnI.addEventListener('click',function(){ cFile.click(); }); cFile.addEventListener('change',function(){ if(cFile.files&&cFile.files[0]) aiCacheImport(cFile.files[0]); cFile.value=''; }); }
