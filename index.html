@@ -1616,12 +1616,73 @@ function logChange(id, title) {
     var now = Date.now(), last = changeMarks[id] || 0;
     if (now - last < CHANGE_DEDUP) return;
     changeMarks[id] = now;
+    logSession('заметки', title || 'Без названия');
     logAction('изменение', title || 'Без названия');
   } catch (e) {}
 }
 function getActionLog() {
   try { var a = JSON.parse(kvLoad(ACT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
+// ===== Хронометраж в духе Любищева: сессии работы (заметки / SQL / просмотр) =====
+var SESS_IDLE_MS = 300000; // пауза дольше 5 минут закрывает сессию
+var sessState = { cat: null, obj: '', t0: 0, last: 0 };
+function getSessionLog() {
+  try { var a = JSON.parse(kvLoad('action-sessions-v1') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function sessSaveSession(t0, t1, cat, obj) {
+  try {
+    var arr = getSessionLog();
+    arr.push({ t0: t0, t1: t1, cat: cat || 'прочее', obj: obj || '' });
+    if (arr.length > 2000) arr = arr.slice(-2000);
+    kvSave('action-sessions-v1', JSON.stringify(arr));
+  } catch (e) {}
+}
+function closeSession(upto) {
+  var now = upto || Date.now();
+  if (!sessState.cat) return;
+  if (now - sessState.t0 > 3000) sessSaveSession(sessState.t0, now, sessState.cat, sessState.obj); // короче 3 секунд не фиксируем
+  sessState.cat = null; sessState.obj = ''; sessState.t0 = 0; sessState.last = 0;
+}
+function logSession(cat, obj) {
+  try {
+    var now = Date.now();
+    if (sessState.cat === cat && sessState.obj === (obj || '') && now - sessState.last < SESS_IDLE_MS) { sessState.last = now; return; }
+    closeSession(now);
+    sessState.cat = cat; sessState.obj = obj || ''; sessState.t0 = now; sessState.last = now;
+  } catch (e) {}
+}
+// сливаем лог и сессии из файла импорта (дубликаты по времени+действию+объекту отбрасываем)
+function mergeImportedLog(importedLog, importedSessions, mode) {
+  var cur = (mode === 'replace') ? [] : getActionLog();
+  var seen = {};
+  cur.forEach(function(e) { seen[e.t + '|' + (e.act || '') + '|' + (e.obj || '')] = 1; });
+  (importedLog || []).forEach(function(e) {
+    if (!e || typeof e.t !== 'number' || !e.act) return;
+    var k = e.t + '|' + (e.act || '') + '|' + (e.obj || '');
+    if (seen[k]) return;
+    seen[k] = 1; cur.push({ t: e.t, act: e.act || '', obj: e.obj || '' });
+  });
+  cur.sort(function(a, b) { return a.t - b.t; });
+  if (cur.length > 3000) cur = cur.slice(-3000);
+  kvSave(ACT_LOG_KEY, JSON.stringify(cur));
+  var sCur = (mode === 'replace') ? [] : getSessionLog();
+  var sSeen = {};
+  sCur.forEach(function(s) { sSeen[s.t0 + '|' + (s.cat || '') + '|' + (s.obj || '')] = 1; });
+  (importedSessions || []).forEach(function(s) {
+    if (!s || typeof s.t0 !== 'number' || typeof s.t1 !== 'number') return;
+    var k = s.t0 + '|' + (s.cat || '') + '|' + (s.obj || '');
+    if (sSeen[k]) return;
+    sSeen[k] = 1; sCur.push({ t0: s.t0, t1: s.t1, cat: s.cat || '', obj: s.obj || '' });
+  });
+  sCur.sort(function(a, b) { return a.t0 - b.t0; });
+  if (sCur.length > 2000) sCur = sCur.slice(-2000);
+  kvSave('action-sessions-v1', JSON.stringify(sCur));
+}
+// при уходе со вкладки/сворачивании — фиксируем открытую сессию, чтобы время не терялось
+try {
+  document.addEventListener('visibilitychange', function() { if (document.hidden) closeSession(); });
+  window.addEventListener('pagehide', function() { closeSession(); });
+} catch (eSessL) {}
 var ganttState = { date: null, mode: 'bars', types: null };
 
 function renderLogView() {
@@ -1637,6 +1698,30 @@ function renderLogView() {
   var dayStart = ganttState.date, dayEnd = dayStart + 86400000;
   var allDay = log.filter(function(e) { return e.t >= dayStart && e.t < dayEnd; });
   var day = allDay.filter(function(e) { return ganttState.types[e.act] !== false; });
+  var chronHtml = '';
+  try {
+    function chFmt(ms) { var m = Math.round(ms / 60000); if (m < 60) return m + ' мин'; return Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин'; }
+    var ds = ganttState.date, de = ds + 86400000;
+    var byCat = {}, nByCat = {}, tot = 0;
+    getSessionLog().forEach(function(s) {
+      if (typeof s.t0 !== 'number') return;
+      var a = Math.max(s.t0, ds), b = Math.min(s.t1 || s.t0, de);
+      if (b <= a) return;
+      var c = s.cat || 'прочее';
+      byCat[c] = (byCat[c] || 0) + (b - a); nByCat[c] = (nByCat[c] || 0) + 1; tot += (b - a);
+    });
+    var cats = Object.keys(byCat).sort(function(x, y) { return byCat[y] - byCat[x]; });
+    if (cats.length) {
+      chronHtml = '<div class="log-card"><div style="font-size:13px;font-weight:600;margin-bottom:8px;">⏱ Хронометраж за день</div><div style="font-size:13px;">';
+      cats.forEach(function(c) {
+        chronHtml += '<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>' + escapeHtml(c) + '</span><span style="color:var(--text-secondary);">' + chFmt(byCat[c]) + ' · ' + nByCat[c] + ' сесс.</span></div>';
+      });
+      chronHtml += '<div style="display:flex;justify-content:space-between;padding:4px 0 0;border-top:1px solid var(--border-light);font-weight:600;"><span>Итого</span><span>' + chFmt(tot) + '</span></div>';
+      var allTot = 0;
+      getSessionLog().forEach(function(s) { if (typeof s.t0 === 'number' && typeof s.t1 === 'number' && s.t1 > s.t0) allTot += (s.t1 - s.t0); });
+      chronHtml += '<div style="margin-top:6px;color:var(--text-secondary);font-size:12px;">Всего за всё время: ' + chFmt(allTot) + '</div></div></div>';
+    }
+  } catch (eCh) {}
   function tm2(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   var rows = [], prev = null;
   for (var i = 0; i < day.length; i++) {
@@ -1787,7 +1872,7 @@ function renderLogView() {
     '<div id="log-chart">' + chartHtml + '</div>' +
     axisHtml +
     '</div>' +
-    '<div class="log-card"><div style="font-size:13px;font-weight:600;margin-bottom:8px;">Последние записи</div>' + (list || '<div style="color:var(--text-secondary,#999);font-size:13px;">Записей пока нет</div>') + '</div>';
+    chronHtml + '<div class="log-card"><div style="font-size:13px;font-weight:600;margin-bottom:8px;">Последние записи</div>' + (list || '<div style="color:var(--text-secondary,#999);font-size:13px;">Записей пока нет</div>') + '</div>';
   document.getElementById('log-refresh').onclick = renderLogView;
   document.getElementById('log-clear').onclick = function() {
     if (!confirm('Очистить весь лог действий?')) return;
@@ -2608,6 +2693,7 @@ function openNote(id) {
     return;
   }
   currentNote = note;
+  try { logSession('просмотр', note.title || 'Без названия'); } catch (eSessO) {}
   switchView('editor');
   document.getElementById('empty-state').classList.add('hidden');
   document.getElementById('note-header').classList.remove('hidden');
@@ -6246,6 +6332,7 @@ async function runSqlQuery() {
   var sql = document.getElementById('sql-input').value.trim();
   if (!sql) return;
   logAction('выполнение SQL', sql.slice(0, 60));
+  logSession('SQL', sql.slice(0, 60));
   var resultArea = document.getElementById('sql-result-area');
   resultArea.innerHTML = '<p style="color:var(--text-secondary);">⏳ Выполнение... (' + (sqlWorkerBroken ? 'основной поток — интерфейс может подвисать' : 'фоновый поток') + ')</p>';
   var t0 = Date.now();
@@ -6567,6 +6654,8 @@ async function exportData() {
     await emit(',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : [], null, 2));
     await emit(',\n  "templates": ' + reind(JSON.stringify(templates, null, 2), 2));
     await emit(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
+    await emit(',\n  "actionLog": ' + JSON.stringify(getActionLog()));
+    await emit(',\n  "actionSessions": ' + JSON.stringify(getSessionLog()));
     await emit(',\n  "aiCache": ' + __aiCacheStr);
     await emit('\n}');
       await writer.close(); writer = null;
@@ -6600,6 +6689,8 @@ async function exportData() {
       c.push(',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : [], null, 2));
       c.push(',\n  "templates": ' + reind2(JSON.stringify(templates, null, 2), 2));
       c.push(',\n  "sqlLastInput": ' + JSON.stringify(kvLoad('sql-last-input') || ''));
+      c.push(',\n  "actionLog": ' + JSON.stringify(getActionLog()));
+      c.push(',\n  "actionSessions": ' + JSON.stringify(getSessionLog()));
       c.push(',\n  "aiCache": ' + __aiCacheStr);
       c.push('\n}');
       return c;
@@ -6666,7 +6757,7 @@ async function exportData() {
     var partTotal = Math.max(1, bounds.length - 1);
     var partIdx = 0;
     function buildPartSlice(from, to) {
-      var head = '{\n  "_part": ' + (partIdx + 1) + ',\n  "_total": ' + partTotal + ',\n  "notesCount": ' + list.length + ',\n  "savedQueries": [],\n  "dashboards": [],' + (partIdx === 0 ? '\n  "templates": ' + JSON.stringify(templates) + ',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : []) + ',' : '') + '\n  "notes": [';
+      var head = '{\n  "_part": ' + (partIdx + 1) + ',\n  "_total": ' + partTotal + ',\n  "notesCount": ' + list.length + ',\n  "savedQueries": [],\n  "dashboards": [],' + (partIdx === 0 ? '\n  "templates": ' + JSON.stringify(templates) + ',\n  "reminders": ' + JSON.stringify(window.remBridge ? window.remBridge.getAll() : []) + ',\n  "actionLog": ' + JSON.stringify(getActionLog()) + ',' : '') + '\n  "notes": [';
       var pieces = [];
       for (var i = from; i < to; i++) {
         pieces.push((i > from ? ',' : '') + (JSON.stringify(list[i]) || 'null'));
@@ -6756,6 +6847,7 @@ async function importData(file) {
   var text = await file.text();
   var imported = JSON.parse(text);
   var importedNotes, importedQueries = [], importedSqlInput = '', importedDashes = [], importedTpls = [], importedRems = [];
+  var importedLog = [], importedSessions = [], IMP_LOG = [];
   if (Array.isArray(imported)) {
     importedNotes = imported;
   } else if (imported && Array.isArray(imported.notes)) {
@@ -6766,13 +6858,15 @@ async function importData(file) {
     importedTpls = imported.templates || [];
     importedRems = imported.reminders || [];
     var importedAI = imported.aiCache || null;
+    if (imported && Array.isArray(imported.actionLog)) importedLog = imported.actionLog;
+    if (imported && Array.isArray(imported.actionSessions)) importedSessions = imported.actionSessions;
   } else {
     alert('Файл должен содержать массив заметок или объект экспорта');
     return;
   }
   var mode = confirm('OK = заменить все заметки\nОтмена = добавить к существующим') ? 'replace' : 'merge';
   if (mode === 'replace') { await dbClear(); notes = []; } try { localStorage.setItem('sg_sync_del', '[]'); } catch (eIR) {}
-  logAction('импорт', importedNotes.length + ' заметок (режим: ' + (mode === 'replace' ? 'замена' : 'дополнение') + ')');
+  IMP_LOG.push(importedNotes.length + ' заметок (режим: ' + (mode === 'replace' ? 'замена' : 'дополнение') + ')');
   importedNotes = importedNotes.filter(function (n) { return !(n && n.service); });
   for (var note of importedNotes) {
     if (!note.id) note.id = uid();
@@ -6801,7 +6895,7 @@ async function importData(file) {
       else { dExisting.push(d); addedD++; }
     }
     dashSetTemplates(dExisting);
-    logAction('импорт', 'шаблонов дашбордов: ' + addedD);
+    IMP_LOG.push('шаблонов дашбордов: ' + addedD);
   }
   var importedScen = imported.olapScenarios || [];
   if (importedScen.length > 0) {
@@ -6815,7 +6909,7 @@ async function importData(file) {
       else { sExisting.push(sc); addedS++; }
     }
     setOlapScenarios(sExisting);
-    logAction('импорт', 'срезов куба: ' + addedS);
+    IMP_LOG.push('срезов куба: ' + addedS);
   }
   var importedSnaps = imported.olapSnapshots || [];
   if (importedSnaps.length > 0) {
@@ -6829,7 +6923,7 @@ async function importData(file) {
       if (!snSeen[olapSvcId(s2)]) { snSeen[olapSvcId(s2)] = 1; snExisting.push(s2); addedSn++; }
     }
     setOlapSnaps(snExisting);
-    logAction('импорт', 'снимков куба: ' + addedSn);
+    IMP_LOG.push('снимков куба: ' + addedSn);
   }
   var importedComps = imported.olapComparisons || [];
   if (importedComps.length > 0) {
@@ -6843,7 +6937,7 @@ async function importData(file) {
       if (!cpSeen[olapSvcId(c2)]) { cpSeen[olapSvcId(c2)] = 1; cpExisting.push(c2); addedCp++; }
     }
     setOlapComps(cpExisting);
-    logAction('импорт', 'сохранённых сравнений: ' + addedCp);
+    IMP_LOG.push('сохранённых сравнений: ' + addedCp);
   }
   var importedCad = imported.cadDrawing || null;
   if (importedCad && importedCad.data) {
@@ -6851,7 +6945,7 @@ async function importData(file) {
     var remoteCadAt = Number(importedCad.savedAt || 0);
     if (mode === 'replace' || remoteCadAt > localCadAt) {
       try { kvSave('sing_cad_v1', importedCad.data); } catch (eCad) {}
-      logAction('импорт', 'чертёж CAD' + (mode !== 'replace' ? ' (более свежий)' : ''));
+      IMP_LOG.push('чертёж CAD' + (mode !== 'replace' ? ' (более свежий)' : ''));
     }
   }
   if (importedTpls.length > 0) {
@@ -6865,14 +6959,14 @@ async function importData(file) {
       else { tExisting.push({ id: t.id || uid(), name: t.name, kind: t.kind, data: tplDeepCopy(t.data), created: t.created || Date.now() }); addedT++; }
     }
     templates = tExisting; tplSave();
-    logAction('импорт', 'шаблонов заметок: +' + addedT + (updT ? ' (обновлено ' + updT + ')' : ''));
+    IMP_LOG.push('шаблонов заметок: +' + addedT + (updT ? ' (обновлено ' + updT + ')' : ''));
   }
   try {
     if (window.remBridge) {
-      if (mode === 'replace' && imported.reminders) { window.remBridge.wipeLocal(); window.remBridge.mergeIn(importedRems, {}); logAction('импорт', 'напоминаний заменено: ' + importedRems.length); }
+      if (mode === 'replace' && imported.reminders) { window.remBridge.wipeLocal(); window.remBridge.mergeIn(importedRems, {}); IMP_LOG.push('напоминаний заменено: ' + importedRems.length); }
       else if (importedRems.length) {
         var rImp = window.remBridge.mergeIn(importedRems, {});
-        logAction('импорт', 'напоминаний: +' + rImp.added + (rImp.updated ? ' (обновлено ' + rImp.updated + ')' : ''));
+        IMP_LOG.push('напоминаний: +' + rImp.added + (rImp.updated ? ' (обновлено ' + rImp.updated + ')' : ''));
       }
     }
   } catch (eIRem) {}
@@ -6882,8 +6976,10 @@ async function importData(file) {
     if (sqlEl) sqlEl.value = importedSqlInput;
   }
   if (importedAI && typeof window.aiCacheImport === 'function') {
-    try { await window.aiCacheImport(new Blob([JSON.stringify(importedAI)], { type: 'application/json' })); logAction('импорт', 'кеш эмбеддингов: ' + (importedAI.itemsCount || 'фрагменты')); } catch (eAiImp) {}
+    try { await window.aiCacheImport(new Blob([JSON.stringify(importedAI)], { type: 'application/json' })); IMP_LOG.push('кеш эмбеддингов: ' + (importedAI.itemsCount || 'фрагменты')); } catch (eAiImp) {}
   }
+  if (IMP_LOG.length) logAction('импорт', IMP_LOG.join(' · '));
+  try { mergeImportedLog(importedLog, importedSessions, mode); } catch (eMLog) {}
   renderSidebar();
   if (notes.length > 0) openNote(notes[0].id);
 }
