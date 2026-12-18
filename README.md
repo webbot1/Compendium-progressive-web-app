@@ -446,7 +446,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 ### 🗄 Синхронизация по сети
 
-Файлы Compendium.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, удаленные заметки помечаются "могилкой" в базе и не возвращаются после синхронизации. Версия server-accumulator ничего не удаляет, только накапливает, удалённое локально - возвращается при синхронизации с сервером, если оно там есть. Удалить можно только в самой базе сервера отдельно.
+Файлы Compendium.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, есть защита от дубликатов, к ним добавляется индекс.
 
 </details>
 
@@ -856,6 +856,6 @@ Important: the package contains only the libraries and the model — notes are t
 
 ### 🗄 Network Sync
 
-This version supports deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages confirming that the server has started. You can point the PWA—running on any device on the network—to the server's address to synchronize with the database. New notes created on various devices will be added during synchronization, while deleted notes are marked with a "tombstone" in the database and will not reappear after synchronization. The "server-accumulator" version, however, does not delete anything; it only accumulates data. If an item is deleted locally, it will reappear upon synchronization with the server, provided it still exists there. Deletions can only be performed directly within the server's database.
+The files `Compendium.html` and `server.js` constitute a version designed for deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages confirming that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes added from various devices will be incorporated during synchronization; the system includes duplicate protection, which assigns an index to entries to prevent redundancy.
 
 </details>
