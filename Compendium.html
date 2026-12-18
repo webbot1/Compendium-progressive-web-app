@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix31 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix32 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -359,7 +359,7 @@ a { text-decoration: none; color: var(--accent); }
 .col-letter-row { line-height: 1.2; }
 .vs-spacer-row td { padding: 0 !important; border: none !important; }
 .vs-info { font-size: 11px; color: var(--text-secondary); padding: 4px 8px; text-align: center; background: var(--gray-light); border-radius: var(--radius-sm); margin-bottom: 4px; }
-/*FIX(aifix31): подсветка новых строк, показанных принудительно при активном фильтре*/
+/*FIX(aifix32): подсветка новых строк, показанных принудительно при активном фильтре*/
 .table-note-editor tr.row-new th, .table-note-editor tr.row-new td { background: rgba(0,122,255,0.10) !important; }
 .table-note-editor tr.row-new th { color: var(--accent); font-weight: 600; }
 [data-theme="dark"] .table-note-editor tr.row-new th, [data-theme="dark"] .table-note-editor tr.row-new td { background: rgba(10,132,255,0.16) !important; }
@@ -2650,6 +2650,14 @@ async function exportTrizExcel() {
 // ===================== Note operations =====================
 async function createNote(title) {
   var note = { id: uid(), title: title||'Без названия', blocks: [{type:'text',text:''}], tags: [], status: '', created: Date.now(), updated: Date.now() };
+  var _dupEx = dupCheckTitle(note.title, null);
+  if (_dupEx) {
+    var _dupAct = await dupAskCreate(note.title, _dupEx);
+    if (_dupAct === 'cancel') return null;
+    if (_dupAct === 'rename') note.title = dupFreeName(note.title, null);
+    else if (_dupAct === 'replace') dupRemoveNote(_dupEx.id);
+  }
+
   notes.push(note);
   logAction('создание', note.title || 'Без названия'); changeMarks[note.id] = Date.now();
   await dbPut(note);
@@ -2659,6 +2667,14 @@ async function createNote(title) {
 }
 async function createTableNote(title) {
   var note = { id: uid(), title: title||'Новая таблица', isTableNote: true, columns: ['Колонка 1','Колонка 2','Колонка 3'], rows: [['','',''],['','',''],['','','']], noteText: '', tags: [], status: '', created: Date.now(), updated: Date.now() };
+  var _dupEx = dupCheckTitle(note.title, null);
+  if (_dupEx) {
+    var _dupAct = await dupAskCreate(note.title, _dupEx);
+    if (_dupAct === 'cancel') return null;
+    if (_dupAct === 'rename') note.title = dupFreeName(note.title, null);
+    else if (_dupAct === 'replace') dupRemoveNote(_dupEx.id);
+  }
+
   notes.push(note);
   await dbPut(note);
   openNote(note.id);
@@ -3487,7 +3503,7 @@ function renderTableNoteEditor() {
       }
     }
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
-    /*FIX(aifix31): до первого расчёта окна tbody пуст, поэтому clientHeight обёртки равен высоте
+    /*FIX(aifix32): до первого расчёта окна tbody пуст, поэтому clientHeight обёртки равен высоте
       одной шапки (~50px). Окно считалось на ~10 строк: нижние строки появлялись только после
       первого скролла, а при активном фильтре скроллить было нечем и добавленные строки не
       показывались вовсе. Сначала кладём в tbody распорку полной высоты — высота обёртки (и
@@ -3660,7 +3676,7 @@ function tblPasteRowInto(n, pos) {
   n.updated = Date.now(); dbPut(n); renderTableNoteEditor();
   requestAnimationFrame(function() { tblScrollToNewRow(n, row); });
 }
-/*FIX(aifix31): пин новой строки при активном фильтре и прокрутка к ней*/
+/*FIX(aifix32): пин новой строки при активном фильтре и прокрутка к ней*/
 function tblPinNewRow(n, rowRef) {
   try {
     var fst = tblGetFilterState(n), anyF = false;
@@ -3792,7 +3808,7 @@ function tblComputeOrder(n, fst) {
       return sd === 1 ? r : -r;
     });
   }
-  /*FIX(aifix31): новые строки, добавленные при активном фильтре, прикалываются в конец
+  /*FIX(aifix32): новые строки, добавленные при активном фильтре, прикалываются в конец
     порядка отрисовки — иначе они не проходят фильтр и не попадают в окно виртуального скролла.
     Хранятся ссылки на массивы строк: при вставках/удалениях выше индексы не «съезжают».
     Если строка со временем начинает проходить фильтр, пин снимается автоматически. */
@@ -4901,7 +4917,7 @@ function buildOlap() {
         else if (typeof db.createFunction === "function") { db.createFunction("fold", __foldFn); db.createFunction("norm", sqlNormText); }
       } catch (er) { console.log("fold registration failed (OLAP): " + er.message); }
       tableNotesOl.forEach(function(n) {
-        var tableName = sanitizeTableName(n.title);
+        var tableName = _dupSqlTabName(db, n.title);
         var cols = n.columns.map(function(c){ return '"' + c.replace(/"/g,'""') + '"'; }).join(', ');
         db.run('CREATE TABLE ' + tableName + ' (' + cols + ');');
         var tuples = n.rows.map(function(row) {
@@ -5762,7 +5778,7 @@ function olapEnsureDb(SQL) {
     else {
       try { db = new SQL.Database(); } catch(e) { reject(new Error('Не удалось создать базу: ' + e.message)); return; }
       tableNotesOl.forEach(function(n) {
-        var tableName = sanitizeTableName(n.title);
+        var tableName = _dupSqlTabName(db, n.title);
         var cols = n.columns.map(function(c){ return '"' + c.replace(/"/g,'""') + '"'; }).join(', ');
         db.run('CREATE TABLE ' + tableName + ' (' + cols + ');');
         var tuples = n.rows.map(function(row) {
@@ -6142,7 +6158,7 @@ function buildSqlDb(SQL) {
   } catch (er) { console.log("fold registration failed: " + er.message); }
   var tableNotes = notes.filter(function(n){ return n.isTableNote; });
   tableNotes.forEach(function(n) {
-    var tableName = sanitizeTableName(n.title);
+    var tableName = _dupSqlTabName(db, n.title);
     var cols = n.columns.map(function(c){ return '"' + c.replace(/"/g,'\"\"') + '"'; }).join(', ');
     db.run('CREATE TABLE ' + tableName + ' (' + cols + ');');
     var tuples = n.rows.map(function(row) {
@@ -6207,8 +6223,9 @@ function sqlWorkerMain() {
     db = new SQLjs.Database();
     registerFold(db);
     (tables || []).forEach(function(t) {
+      var _tNameD = _dupSqlTabName(db, t.name);
       var cols = (t.columns || []).map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(', ');
-      db.run('CREATE TABLE ' + t.name + ' (' + cols + ');');
+      db.run('CREATE TABLE ' + _tNameD + ' (' + cols + ');');
       var tuples = (t.rows || []).map(function(row) {
         var vals = (t.columns || []).map(function(c, ci) {
           var raw0 = row[ci];
@@ -6221,7 +6238,7 @@ function sqlWorkerMain() {
         return '(' + vals + ')';
       });
       for (var cTk = 0; cTk < tuples.length; cTk += 500) {
-        db.run('INSERT INTO ' + t.name + ' VALUES ' + tuples.slice(cTk, cTk + 500).join(',') + ';');
+        db.run('INSERT INTO ' + _tNameD + ' VALUES ' + tuples.slice(cTk, cTk + 500).join(',') + ';');
       }
     });
   }
@@ -6362,7 +6379,7 @@ async function buildSqlDbAsync(SQL, sig) {
   var tableNotes = notes.filter(function(n) { return n.isTableNote; });
   for (var iN = 0; iN < tableNotes.length; iN++) {
     var n = tableNotes[iN];
-    var tableName = sanitizeTableName(n.title);
+    var tableName = _dupSqlTabName(db, n.title);
     var cols = n.columns.map(function(c) { return '"' + c.replace(/"/g, '""') + '"'; }).join(', ');
     db.run('CREATE TABLE ' + tableName + ' (' + cols + ');');
     var tuples = n.rows.map(function(row) {
@@ -6529,7 +6546,7 @@ function renderSqlResult(columns, rows) {
       tbody.appendChild(frag);
     }
     table.appendChild(tbody); wrapper.appendChild(table); resultArea.appendChild(wrapper);
-    /*FIX(aifix31): то же для результатов SQL — распорка полной высоты до первого расчёта окна. */
+    /*FIX(aifix32): то же для результатов SQL — распорка полной высоты до первого расчёта окна. */
     var preSpS = document.createElement('tr'); preSpS.className = 'vs-spacer-row';
     preSpS.style.height = (rows.length * ROW_H) + 'px';
     var preTdS = document.createElement('td'); preTdS.colSpan = columns.length; preTdS.style.padding = '0';
@@ -6588,6 +6605,14 @@ async function saveSqlAsNote() {
     { type: 'table', rows: [lastSqlResult.columns.slice()].concat(lastSqlResult.rows.map(function(r){return lastSqlResult.columns.map(function(c){return r[c]!==undefined?String(r[c]):'';});})) }
   ];
   var note = { id: uid(), title: title, blocks: blocks, tags: ['sql-result'], status: '', created: Date.now(), updated: Date.now() };
+  var _dupEx = dupCheckTitle(note.title, null);
+  if (_dupEx) {
+    var _dupAct = await dupAskCreate(note.title, _dupEx);
+    if (_dupAct === 'cancel') return null;
+    if (_dupAct === 'rename') note.title = dupFreeName(note.title, null);
+    else if (_dupAct === 'replace') dupRemoveNote(_dupEx.id);
+  }
+
   notes.push(note);
   logAction('создание', note.title || 'Без названия'); changeMarks[note.id] = Date.now();
   await dbPut(note);
@@ -6935,7 +6960,7 @@ async function importData(file) {
   for (var note of importedNotes) {
     if (!note.id) note.id = uid();
     if (!note.status) note.status = '';
-    if (mode === 'merge' && notes.find(function(n){return n.title===note.title;})) { note.title = note.title + ' (импорт)'; note.id = uid(); }
+    if (mode === 'merge' && notes.find(function(n){return n.title===note.title;})) { var _impBase = note.title + ' (импорт)', _impK = 1; note.title = _impBase; while (dupCheckTitle(note.title, null)) { _impK++; note.title = _impBase + ' ' + _impK; } note.id = uid(); try { IMP_LOG.push('импорт: «' + _impBase + '» → «' + note.title + '»'); } catch (eI32) {} }
     notes.push(note); await dbPut(note);
   }
   if (importedQueries.length > 0) {
@@ -7472,6 +7497,14 @@ function tplEmpty() {
 }
 async function createNoteFromTemplate(t) {
   var note = { id: uid(), title: t.name || 'Без названия', blocks: tplDeepCopy(t.data && t.data.blocks ? t.data.blocks : [{type:'text',text:''}]), tags: [], status: '', created: Date.now(), updated: Date.now() };
+  var _dupEx = dupCheckTitle(note.title, null);
+  if (_dupEx) {
+    var _dupAct = await dupAskCreate(note.title, _dupEx);
+    if (_dupAct === 'cancel') return null;
+    if (_dupAct === 'rename') note.title = dupFreeName(note.title, null);
+    else if (_dupAct === 'replace') dupRemoveNote(_dupEx.id);
+  }
+
   notes.push(note);
   logAction('создание', note.title || 'Без названия');
   changeMarks[note.id] = Date.now();
@@ -7484,6 +7517,14 @@ async function createNoteFromTemplate(t) {
 async function createTableNoteFromTemplate(t) {
   var data = t.data || {};
   var note = { id: uid(), title: t.name || 'Новая таблица', isTableNote: true, columns: tplDeepCopy(data.columns && data.columns.length ? data.columns : ['Колонка 1','Колонка 2','Колонка 3']), rows: tplDeepCopy(data.rows && data.rows.length ? data.rows : [['','',''],['','',''],['','','']]), noteText: '', tags: [], status: '', created: Date.now(), updated: Date.now() };
+  var _dupEx = dupCheckTitle(note.title, null);
+  if (_dupEx) {
+    var _dupAct = await dupAskCreate(note.title, _dupEx);
+    if (_dupAct === 'cancel') return null;
+    if (_dupAct === 'rename') note.title = dupFreeName(note.title, null);
+    else if (_dupAct === 'replace') dupRemoveNote(_dupEx.id);
+  }
+
   notes.push(note);
   logAction('создание', note.title || 'Новая таблица');
   changeMarks[note.id] = Date.now();
@@ -7672,6 +7713,175 @@ function syncNetOpts(opts) {
   } catch (e) {}
   return opts;
 }
+// ===== aifix32: защита от дубликатов названий заметок =====
+function dupNorm(s) {
+  return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+function dupCheckTitle(title, excludeId) {
+  var nn = dupNorm(title);
+  if (!nn) return null;
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    if (n && n.id !== excludeId && dupNorm(n.title) === nn) return n;
+  }
+  return null;
+}
+function dupFreeName(title, excludeId) {
+  var t = String(title || '').trim() || 'Без названия';
+  if (!dupCheckTitle(t, excludeId)) return t;
+  var base = t, m = t.match(/^(.*?)\s*\((\d+)\)$/);
+  if (m) base = (m[1] || '').trim() || t;
+  for (var k = 2; k < 1000; k++) {
+    var cand = base + ' (' + k + ')';
+    if (!dupCheckTitle(cand, excludeId)) return cand;
+  }
+  return base + ' (' + Date.now() + ')';
+}
+function dupRemoveNote(id) {
+  try { dbDelete(id); } catch (e) {}
+  for (var i = notes.length - 1; i >= 0; i--) if (notes[i] && notes[i].id === id) notes.splice(i, 1);
+}
+function dupScanGroups() {
+  var map = {}, out = [];
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    if (!n) continue;
+    var k = dupNorm(n.title);
+    if (!k) continue;
+    if (!map[k]) map[k] = [];
+    map[k].push(n);
+  }
+  for (var kk in map) if (Object.prototype.hasOwnProperty.call(map, kk) && map[kk].length > 1) out.push({ key: kk, items: map[kk] });
+  return out;
+}
+function dupAskCreate(title, existing) {
+  return new Promise(function (resolve) {
+    try {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;';
+      var box = document.createElement('div');
+      box.style.cssText = 'background:var(--mac-panel-solid,#fff);color:var(--text-main,#111);border-radius:12px;padding:18px;max-width:430px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.25);font-size:14px;';
+      box.innerHTML = '<div style="font-weight:700;margin-bottom:8px;">Заметка «' + title + '» уже есть</div><div style="color:var(--text-secondary,#666);margin-bottom:14px;">Что сделать с существующей заметкой?</div>';
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      function mkbtn(label, act) {
+        var b = document.createElement('button');
+        b.textContent = label;
+        b.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid var(--border,rgba(0,0,0,.1));background:var(--gray-light,rgba(0,0,0,.05));';
+        b.onclick = function () { ov.remove(); resolve(act); };
+        return b;
+      }
+      row.appendChild(mkbtn('Переименовать («' + dupFreeName(title, null) + '»)', 'rename'));
+      row.appendChild(mkbtn('Заменить', 'replace'));
+      row.appendChild(mkbtn('Отмена', 'cancel'));
+      box.appendChild(row);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+    } catch (e) { resolve('rename'); }
+  });
+}
+function dupOpenWizard(groups, done) {
+  var gi = 0;
+  function next() {
+    if (gi >= groups.length) { try { if (typeof renderSidebar === 'function') renderSidebar(); } catch (e) {} if (typeof done === 'function') done(); return; }
+    var g = groups[gi];
+    try {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;';
+      var box = document.createElement('div');
+      box.style.cssText = 'background:var(--mac-panel-solid,#fff);color:var(--text-main,#111);border-radius:12px;padding:18px;max-width:500px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.25);font-size:14px;';
+      var html = '<div style="font-weight:700;margin-bottom:6px;">Дубликаты (' + (gi + 1) + ' из ' + groups.length + ')</div>';
+      html += '<div style="color:var(--text-secondary,#666);margin-bottom:10px;">«' + String(g.items[0].title || '') + '» — ' + g.items.length + ' шт. Оставьте поле пустым, чтобы удалить дубликат.</div>';
+      for (var i = 0; i < g.items.length; i++) {
+        html += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"><span style="flex:0 0 auto;">' + (i === 0 ? '★' : '•') + '</span><input type="text" value="' + String(g.items[i].title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" data-dup-i="' + i + '" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--border,rgba(0,0,0,.1));"></div>';
+      }
+      box.innerHTML = html;
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;';
+      var bApply = document.createElement('button');
+      bApply.textContent = 'Применить';
+      bApply.style.cssText = 'padding:8px 12px;border-radius:8px;background:var(--accent,#007aff);color:#fff;';
+      var bSkip = document.createElement('button');
+      bSkip.textContent = 'Пропустить';
+      bSkip.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid var(--border,rgba(0,0,0,.1));background:var(--gray-light,rgba(0,0,0,.05));';
+      row.appendChild(bApply); row.appendChild(bSkip);
+      box.appendChild(row);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+      bSkip.onclick = function () { ov.remove(); gi++; next(); };
+      bApply.onclick = function () {
+        try {
+          var inputs = box.querySelectorAll('input[data-dup-i]');
+          for (var i2 = 0; i2 < g.items.length; i2++) {
+            var it = g.items[i2];
+            var val = '';
+            for (var q = 0; q < inputs.length; q++) if (Number(inputs[q].getAttribute('data-dup-i')) === i2) val = inputs[q].value;
+            if (i2 === 0) {
+              if (val.trim() && dupNorm(val) !== g.key) {
+                it.title = dupFreeName(val.trim(), it.id);
+                it.updated = Date.now();
+                try { changeMarks[it.id] = Date.now(); } catch (e3) {}
+                try { dbPut(it); } catch (e4) {}
+              }
+              continue;
+            }
+            if (!val.trim()) { dupRemoveNote(it.id); continue; }
+            if (dupNorm(val) !== g.key) {
+              it.title = dupFreeName(val.trim(), it.id);
+              it.updated = Date.now();
+              try { changeMarks[it.id] = Date.now(); } catch (e5) {}
+              try { dbPut(it); } catch (e6) {}
+            } else if (it !== g.items[0]) {
+              dupRemoveNote(it.id);
+            }
+          }
+        } catch (e2) { console.warn('dupWizard', e2); }
+        ov.remove(); gi++; next();
+      };
+    } catch (e) { gi++; next(); }
+  }
+  next();
+}
+function dupSyncCheck() {
+  try {
+    var groups = dupScanGroups();
+    if (!groups.length) return;
+    if (typeof syncTimer !== 'undefined' && syncTimer) { clearInterval(syncTimer); }
+    syncTimer = null;
+    setSyncStatus('Дубликаты: ' + groups.length, true);
+    syncLogAction('дубликаты', 'групп: ' + groups.length);
+    dupOpenWizard(groups, function () { dupRestartTimer(); });
+  } catch (e) { console.warn('dupSyncCheck', e); }
+}
+function dupRestartTimer() {
+  try {
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(function () { if (localStorage.getItem('sg_sync_addr')) syncNow(false); }, 5 * 60 * 1000);
+  } catch (e) { console.warn('dupRestartTimer', e); }
+}
+function _dupSqlTabName(dbh, rawName) {
+  var name = sanitizeTableName(rawName);
+  var seen = null;
+  try {
+    var r = dbh.exec("SELECT name FROM sqlite_master WHERE type='table'");
+    if (r && r[0] && r[0].values) {
+      seen = {};
+      for (var i = 0; i < r[0].values.length; i++) seen[String(r[0].values[i][0]).toLowerCase()] = 1;
+    }
+  } catch (e) { seen = null; }
+  if (!seen) return name;
+  if (!seen[name.toLowerCase()]) return name;
+  var base = name, m = name.match(/^(.*?)\s*_(\d+)$/);
+  if (m) base = m[1];
+  for (var k = 2; k < 1000; k++) {
+    var alt = sanitizeTableName(base + ' ' + k);
+    if (!seen[alt.toLowerCase()]) { try { console.warn('SQL: таблица «' + name + '» уже есть в базе, создана как «' + alt + '»'); } catch (e2) {} return alt; }
+  }
+  var fb = sanitizeTableName(base + ' ' + Date.now());
+  try { console.warn('SQL: таблица «' + name + '» уже есть в базе, создана как «' + fb + '»'); } catch (e3) {}
+  return fb;
+}
+
 function setSyncStatus(txt, isErr) {
   var el = document.getElementById('sync-status');
   if (el) { el.textContent = txt; el.style.color = isErr ? 'var(--danger)' : 'var(--text-secondary)'; }
@@ -8065,6 +8275,26 @@ async function syncNow(manual) {
     try { if (typeof window.aiCacheSync === 'function') window.aiCacheSync(false); } catch (eAiC) {}
     var dt = new Date();
     setSyncStatus('\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0432 ' + ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ' \u00B7 \u0441\u0435\u0440\u0432\u0435\u0440: ' + ((pushRes && pushRes.total !== undefined) ? pushRes.total : snotes.length) + ' \u0437\u0430\u043C\u0435\u0442\u043E\u043A');
+    try {
+      var _dupList = (pushRes && pushRes.duplicates) || [];
+      for (var _di = 0; _di < _dupList.length; _di++) {
+        var _dn = _dupList[_di], _cur = null;
+        for (var _dj = 0; _dj < notes.length; _dj++) if (notes[_dj] && notes[_dj].id === _dn.id) { _cur = notes[_dj]; break; }
+        if (_cur) {
+          _cur.title = dupFreeName(_cur.title, _cur.id);
+          _cur.updated = Date.now();
+          if (typeof changeMarks === 'object') changeMarks[_cur.id] = Date.now();
+          if (seen && typeof seen === 'object') seen[_cur.id] = _cur.updated;
+          try { await dbPut(_cur); } catch (_eD32) {}
+        }
+      }
+      if (_dupList.length) {
+        setSyncStatus('Сервер отклонил дубликаты: ' + _dupList.length + ' — переименованы', true);
+        try { localStorage.setItem('sg_sync_seen', JSON.stringify(seen)); } catch (_eS32) {}
+      }
+    } catch (_eDup32) { console.warn('dup rename', _eDup32); }
+    dupSyncCheck();
+
     syncLogAction('\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F', (out.length ? '+' + out.length : '') + (delQ.length ? ' -' + delQ.length : '') + (tplOut.length ? ' +' + tplOut.length + ' шабл.' : '') + (tplDelQ.length ? ' -' + tplDelQ.length + ' шабл.' : ''));
     if (Object.keys(changedIds).length) {
       try { if (typeof renderSidebar === 'function') renderSidebar(); } catch (eR) {}

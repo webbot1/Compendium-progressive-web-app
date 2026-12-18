@@ -27,6 +27,12 @@
    - push принимает clearTombs: true — снимает все могилки (заметки/шаблоны/напоминания)
    - GET /api/stats — сколько заметок и могилок на сервере
    - каждый push пишется в консоль сервера
+
+  v8 (aifix32):
+   - mergeNotes отклоняет входящую заметку, чьё название уже занято другой живой заметкой:
+     она не сохраняется, а возвращается клиенту в поле duplicates ответа push
+   - могилки из push применяются ДО слияния — «заменить» освобождает название с первого раза
+   - /api/stats и стартовый лог показывают число групп дубликатов в базе
 */
 "use strict";
 
@@ -393,6 +399,14 @@ function deletedAtOf(id) {
 // Слияние: новая правка побеждает, могилки не воскрешаются
 function mergeNotes(incoming, changedIds) {
   var merged = 0, added = 0, skipped = 0;
+  var duplicates = [];
+  var nameIdx = {};
+  for (var iN0 = 0; iN0 < db.notes.length; iN0++) {
+    var n0 = db.notes[iN0];
+    if (deletedAtOf(n0.id)) continue;
+    var t0 = String(n0.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (t0) nameIdx[t0] = n0.id;
+  }
   for (var i = 0; i < incoming.length; i++) {
     var n = incoming[i];
     if (!n || !n.id) { skipped++; continue; }
@@ -403,12 +417,33 @@ function mergeNotes(incoming, changedIds) {
       if (db.notes[j].id === n.id) { idx = j; break; }
     }
     if (idx === -1) {
+      var t1 = String(n.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var holder = t1 ? nameIdx[t1] : null;
+      if (holder && holder !== n.id) {
+        skipped++;
+        duplicates.push({ id: n.id, title: n.title || "", conflictWith: holder });
+        try { console.warn("[dup] отклонён push: «" + (n.title || "") + "» уже занято (id " + holder + "), входящая id " + n.id); } catch (eW32) {}
+        continue;
+      }
       db.notes.push(n);
+      if (t1) nameIdx[t1] = n.id;
       changedIds[n.id] = "add";
       added++;
     } else {
       var old = db.notes[idx];
       if (timeOf(n) > timeOf(old)) {
+        var t2 = String(n.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+        if (t2) {
+          var h2 = nameIdx[t2];
+          if (h2 && h2 !== n.id) {
+            skipped++;
+            duplicates.push({ id: n.id, title: n.title || "", conflictWith: h2 });
+            continue;
+          }
+          var tOld = String(old.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+          if (tOld !== t2) delete nameIdx[tOld];
+          nameIdx[t2] = n.id;
+        }
         db.notes[idx] = n;
         changedIds[n.id] = "upd";
         merged++;
@@ -417,7 +452,18 @@ function mergeNotes(incoming, changedIds) {
       }
     }
   }
-  return { added: added, merged: merged, skipped: skipped };
+  return { added: added, merged: merged, skipped: skipped, duplicates: duplicates };
+}
+
+function dupGroupsCount() {
+  var m = {}, c = 0;
+  for (var i = 0; i < db.notes.length; i++) {
+    if (deletedAtOf(db.notes[i].id)) continue;
+    var t = String(db.notes[i].title || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (t) m[t] = (m[t] || 0) + 1;
+  }
+  for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k) && m[k] > 1) c++;
+  return c;
 }
 
 // ---------- Шаблоны ----------
@@ -613,8 +659,6 @@ var server = http.createServer(function (req, res) {
         else if (Array.isArray(payload.deleted)) deletedIds = payload.deleted;
 
         var changedIds = {};
-        var stats = mergeNotes(incoming, changedIds);
-
         // Могилки от клиента
         var addedTombs = 0;
         for (var i = 0; i < deletedIds.length; i++) {
@@ -630,6 +674,7 @@ var server = http.createServer(function (req, res) {
           }
           changedIds[did] = "del";
         }
+        var stats = mergeNotes(incoming, changedIds);
 
         // Шаблоны от клиента
         var tplStats = mergeTemplates(payload.templates);
@@ -670,6 +715,7 @@ var server = http.createServer(function (req, res) {
         sendJson(res, 200, {
           ok: true,
           serverTime: Date.now(),
+          duplicates: stats.duplicates || [],
           counts: { added: stats.added, merged: stats.merged, skipped: stats.skipped, tombs: addedTombs, cleared: clearedTombs },
           templatesCount: db.templates.length,
           tpl: { added: tplStats.added, updated: tplStats.updated, skipped: tplStats.skipped, tombs: addedTplTombs },
@@ -711,6 +757,7 @@ var server = http.createServer(function (req, res) {
       serverTime: Date.now(),
       notes: db.notes.length,
       deleted: db.deleted.length,
+      dupGroups: dupGroupsCount(),
       tombSample: db.deleted.slice(0, 30).map(function (d) { return { id: d.id, at: d.at }; }),
       templates: db.templates.length,
       tplDeleted: db.tplDeleted.length,
@@ -787,6 +834,7 @@ var server = http.createServer(function (req, res) {
 });
 
 server.listen(PORT, "0.0.0.0", function () {
+  console.log("[dup] групп дубликатов в базе: " + dupGroupsCount());
   var nets = [];
   try {
     var ifs = os.networkInterfaces();
