@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix29 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix31 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -359,6 +359,10 @@ a { text-decoration: none; color: var(--accent); }
 .col-letter-row { line-height: 1.2; }
 .vs-spacer-row td { padding: 0 !important; border: none !important; }
 .vs-info { font-size: 11px; color: var(--text-secondary); padding: 4px 8px; text-align: center; background: var(--gray-light); border-radius: var(--radius-sm); margin-bottom: 4px; }
+/*FIX(aifix31): подсветка новых строк, показанных принудительно при активном фильтре*/
+.table-note-editor tr.row-new th, .table-note-editor tr.row-new td { background: rgba(0,122,255,0.10) !important; }
+.table-note-editor tr.row-new th { color: var(--accent); font-weight: 600; }
+[data-theme="dark"] .table-note-editor tr.row-new th, [data-theme="dark"] .table-note-editor tr.row-new td { background: rgba(10,132,255,0.16) !important; }
 .query-result-wrapper.vs { overflow-y: auto; overflow-x: auto; position: relative; max-height: calc(var(--app-height) - 320px); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .query-result-wrapper.vs .query-result-table thead th { position: sticky; top: 0; z-index: 2; }
 .query-result-wrapper { overflow-x: auto; }
@@ -3266,7 +3270,7 @@ function renderTableNoteEditor() {
   var toolbar = document.createElement('div');
   toolbar.className = 'table-note-toolbar';
   function mkBtn(text, fn) { var b = document.createElement('button'); b.className='tbl-btn'; b.textContent=text; b.onclick=fn; return b; }
-  toolbar.appendChild(mkBtn('+ Строка', function() { n.rows.push(new Array(n.columns.length).fill('')); n.updated=Date.now(); dbPut(n).then(function(){renderTableNoteEditor();}); }));
+  toolbar.appendChild(mkBtn('+ Строка', function() { var nrow = new Array(n.columns.length).fill(''); n.rows.push(nrow); tblPinNewRow(n, nrow); n.updated=Date.now(); dbPut(n).then(function(){ renderTableNoteEditor(); requestAnimationFrame(function(){ tblScrollToNewRow(n, nrow); }); }); }));
   toolbar.appendChild(mkBtn('+ Столбец', function() { n.columns.push('Колонка '+(n.columns.length+1)); n.rows.forEach(function(r){r.push('');}); n.updated=Date.now(); dbPut(n).then(function(){renderTableNoteEditor();}); }));
   toolbar.appendChild(mkBtn('\u2212 Строка', function() { if(n.rows.length>1){ var lr=n.rows[n.rows.length-1], nf=0; lr.forEach(function(c){ if(tblCellText(c).trim()!=='') nf++; }); if(nf>0 && !confirm('Удалить последнюю строку с данными ('+nf+' непустых ячеек)? Действие необратимо.')) return; n.rows.pop();n.updated=Date.now();dbPut(n).then(function(){renderTableNoteEditor();});} }));
   toolbar.appendChild(mkBtn('\u2212 Столбец', function() { if(n.columns.length>1){ var nc=0, ci=n.columns.length-1; n.rows.forEach(function(r){ if(tblCellText(r[ci]).trim()!=='') nc++; }); if(nc>0 && !confirm('Удалить столбец «'+(n.columns[ci]||'')+'» и данные в '+nc+' ячейках? Действие необратимо.')) return; n.columns.pop();n.rows.forEach(function(r){r.pop();});n.updated=Date.now();dbPut(n).then(function(){renderTableNoteEditor();});} }));
@@ -3293,7 +3297,7 @@ function renderTableNoteEditor() {
     n.rows.forEach(function(r){ r.splice(ci0, v); });
     n.updated=Date.now(); dbPut(n).then(function(){renderTableNoteEditor();});
   }));
-  toolbar.appendChild(mkBtn('\u21BA Сбросить фильтры', function() { tblFilterState = null; renderTableNoteEditor(); }));
+  toolbar.appendChild(mkBtn('\u21BA Сбросить фильтры', function() { tblFilterState = null; if (n._newRows) n._newRows.clear(); renderTableNoteEditor(); }));
   toolbar.appendChild(mkBtn('📊 Дашборд', function() { dashOpen(); }));
   container.appendChild(mkBtn('∑ Формулы', function() { tblFormulaHelp(); }));
   container.appendChild(toolbar);
@@ -3316,7 +3320,11 @@ function renderTableNoteEditor() {
   if (anyFilter) {
     var stbar = document.createElement('div');
     stbar.className = 'tbl-filter-status';
-    stbar.textContent = '\u23f4 Показано ' + order.length + ' из ' + n.rows.length + ' строк (фильтр активен)';
+    var pinCnt = 0;
+    if (n._newRows && n._newRows.size) {
+      for (var _oi = 0; _oi < order.length; _oi++) { if (n._newRows.has(n.rows[order[_oi]])) pinCnt++; }
+    }
+    stbar.textContent = '\u23f4 Показано ' + order.length + ' из ' + n.rows.length + ' строк (фильтр активен' + (pinCnt ? ', + ' + pinCnt + ' новых внизу' : '') + ')';
     container.appendChild(stbar);
   }
 
@@ -3432,6 +3440,7 @@ function renderTableNoteEditor() {
         var row = n.rows[ri];
         var tr = document.createElement('tr'); tr.style.height = ROW_H + 'px';
         let rh = document.createElement('th'); rh.textContent = ri+1; rh.className = 'row-head-btn';
+        if (n._newRows && n._newRows.has(row)) { rh.classList.add('row-new'); tr.classList.add('row-new'); tr.title = 'Новая строка (не проходит фильтр, показана принудительно)'; }
         rh.addEventListener('click', function(e) { e.stopPropagation(); tblRowMenuOpen(rh, ri, n); });
         tr.appendChild(rh);
         n.columns.forEach(function(col, ci) {
@@ -3478,8 +3487,19 @@ function renderTableNoteEditor() {
       }
     }
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
+    /*FIX(aifix31): до первого расчёта окна tbody пуст, поэтому clientHeight обёртки равен высоте
+      одной шапки (~50px). Окно считалось на ~10 строк: нижние строки появлялись только после
+      первого скролла, а при активном фильтре скроллить было нечем и добавленные строки не
+      показывались вовсе. Сначала кладём в tbody распорку полной высоты — высота обёртки (и
+      clientHeight) сразу становится реальной, затем считаем окно, а распорка заменяется
+      настоящими строками внутри renderVsRows. */
+    var preSp = document.createElement('tr'); preSp.className = 'vs-spacer-row';
+    preSp.style.height = (order.length * ROW_H) + 'px';
+    var preTd = document.createElement('td'); preTd.colSpan = n.columns.length + 1; preTd.style.padding = '0';
+    preSp.appendChild(preTd); tbody.appendChild(preSp);
     if (prevScrollTop !== null && tableWrapper.scrollHeight > prevScrollTop) tableWrapper.scrollTop = prevScrollTop;
     renderVsRows();
+    requestAnimationFrame(function() { if (tableWrapper.isConnected) renderVsRows(); });
     var scrollRAF = null;
     tableWrapper.addEventListener('scroll', function() {
       if (scrollRAF) return;
@@ -3492,6 +3512,7 @@ function renderTableNoteEditor() {
       var tr = document.createElement('tr');
       var rh = document.createElement('th'); rh.textContent = ri+1; rh.className = 'row-head-btn';
       rh.addEventListener('click', function(e) { e.stopPropagation(); tblRowMenuOpen(rh, ri, n); });
+      if (n._newRows && n._newRows.has(row)) { rh.classList.add('row-new'); tr.classList.add('row-new'); tr.title = 'Новая строка (не проходит фильтр, показана принудительно)'; }
       tr.appendChild(rh);
       n.columns.forEach(function(col, ci) {
         var td = document.createElement('td');
@@ -3634,8 +3655,31 @@ function tblPasteRowInto(n, pos) {
   while (row.length < n.columns.length) row.push('');
   row.length = n.columns.length;
   n.rows.splice(pos, 0, row);
+  tblPinNewRow(n, row);
   tblFormulaOnRowsChange(n, pos, 1);
   n.updated = Date.now(); dbPut(n); renderTableNoteEditor();
+  requestAnimationFrame(function() { tblScrollToNewRow(n, row); });
+}
+/*FIX(aifix31): пин новой строки при активном фильтре и прокрутка к ней*/
+function tblPinNewRow(n, rowRef) {
+  try {
+    var fst = tblGetFilterState(n), anyF = false;
+    for (var c = 0; c < fst.cols.length; c++) { if (fst.cols[c].search || fst.cols[c].selected !== null) { anyF = true; break; } }
+    if (!anyF) return;
+    if (!n._newRows) Object.defineProperty(n, '_newRows', { value: new Set(), enumerable: false, writable: true, configurable: true });
+    n._newRows.add(rowRef);
+  } catch (eP) {}
+}
+function tblScrollToNewRow(n, rowRef) {
+  try {
+    var w = document.querySelector('#table-view .table-note-wrapper');
+    if (!w || !w.classList.contains('vs')) return;
+    var ord = tblComputeOrder(n, tblGetFilterState(n)), di = -1;
+    for (var i = 0; i < ord.length; i++) { if (n.rows[ord[i]] === rowRef) { di = i; break; } }
+    if (di < 0) return;
+    var vh = w.clientHeight || 400, target = di * 36;
+    if (target < w.scrollTop + 36 || target > w.scrollTop + vh - 60) w.scrollTop = Math.max(0, target - vh / 2);
+  } catch (eS) {}
 }
 function tblRowMenuOpen(anchor, ri, n) {
   tblCtxMenuOpen(anchor, [
@@ -3746,6 +3790,20 @@ function tblComputeOrder(n, fst) {
       if (na !== null && nb !== null) r = na < nb ? -1 : (na > nb ? 1 : 0);
       else { var la = ta.toLowerCase(), lb2 = tb.toLowerCase(); r = la < lb2 ? -1 : (la > lb2 ? 1 : 0); }
       return sd === 1 ? r : -r;
+    });
+  }
+  /*FIX(aifix31): новые строки, добавленные при активном фильтре, прикалываются в конец
+    порядка отрисовки — иначе они не проходят фильтр и не попадают в окно виртуального скролла.
+    Хранятся ссылки на массивы строк: при вставках/удалениях выше индексы не «съезжают».
+    Если строка со временем начинает проходить фильтр, пин снимается автоматически. */
+  if (n._newRows && n._newRows.size) {
+    var rowIdxM = new Map(), seenO = {};
+    for (var oi = 0; oi < n.rows.length; oi++) rowIdxM.set(n.rows[oi], oi);
+    order.forEach(function(i2) { seenO[i2] = 1; });
+    n._newRows.forEach(function(rRef) {
+      var idx2 = rowIdxM.get(rRef);
+      if (idx2 === undefined) { n._newRows.delete(rRef); return; }
+      if (!seenO[idx2]) { order.push(idx2); seenO[idx2] = 1; }
     });
   }
   return order;
@@ -6471,7 +6529,13 @@ function renderSqlResult(columns, rows) {
       tbody.appendChild(frag);
     }
     table.appendChild(tbody); wrapper.appendChild(table); resultArea.appendChild(wrapper);
+    /*FIX(aifix31): то же для результатов SQL — распорка полной высоты до первого расчёта окна. */
+    var preSpS = document.createElement('tr'); preSpS.className = 'vs-spacer-row';
+    preSpS.style.height = (rows.length * ROW_H) + 'px';
+    var preTdS = document.createElement('td'); preTdS.colSpan = columns.length; preTdS.style.padding = '0';
+    preSpS.appendChild(preTdS); tbody.appendChild(preSpS);
     renderVsSqlRows();
+    requestAnimationFrame(function() { if (wrapper.isConnected) renderVsSqlRows(); });
     var scrollRAF = null;
     wrapper.addEventListener('scroll', function() {
       if (scrollRAF) return;
