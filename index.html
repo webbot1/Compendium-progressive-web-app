@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix32 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix33 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1547,6 +1547,7 @@ function notesModalOpen() {
       + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все заметки</h3>'
       + '<input id="notes-modal-search" type="text" placeholder="Поиск по заголовку и тексту…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
       + '</div>'
+      + '<div id="notes-modal-tagsbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;"></div>'
       + '<div id="notes-modal-list" style="overflow-y:auto;flex:1;"></div>'
       + '<div style="display:flex;gap:8px;margin-top:14px;align-items:center;">'
       + '<div id="notes-modal-count" style="font-size:12px;color:var(--text-secondary);"></div>'
@@ -1556,9 +1557,8 @@ function notesModalOpen() {
     document.body.appendChild(ov);
     ov.addEventListener('click', function(e) { if (e.target === ov) notesModalClose(); });
     document.getElementById('notes-modal-done').onclick = notesModalClose;
-    document.getElementById('notes-modal-search').addEventListener('input', renderNotesModalList);
+    document.getElementById('notes-modal-search').addEventListener('input', function() { renderNotesModalList(); renderTagsModalList(); });
   }
-  document.getElementById('notes-modal-search').value = '';
   renderNotesModalList();
   ov.classList.add('show');
 }
@@ -1574,6 +1574,35 @@ function renderNotesModalList() {
   try { found = q ? searchNotes(q) : notes.slice().filter(function (n) { return !n.service; }); }
   catch (e) { found = notes.slice().filter(function (n) { return !n.service; }); }
   if (!found) found = [];
+  if (selectedTags.length > 0) {
+    found = found.filter(function(n) {
+      var noteTags = new Set(n.tags || []);
+      return selectedTags.every(function(tag) { return noteTags.has(tag); });
+    });
+  }
+  var bar = document.getElementById('notes-modal-tagsbar');
+  if (bar) {
+    bar.innerHTML = '';
+    if (selectedTags.length) {
+      var s = document.createElement('span');
+      s.textContent = 'Теги: ' + selectedTags.join(', ');
+      s.style.cssText = 'font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      bar.appendChild(s);
+      var xb = document.createElement('button');
+      xb.textContent = '\u2715 сбросить';
+      xb.className = 'btn-secondary';
+      xb.style.cssText = 'padding:2px 8px;font-size:11px;border-radius:var(--radius-sm);border:1px solid var(--border);flex-shrink:0;';
+      xb.onclick = function() {
+        selectedTags.length = 0;
+        renderTagList();
+        renderSidebar();
+        renderTagsModalList();
+        renderNotesModalList();
+      };
+      bar.appendChild(xb);
+      bar.style.display = 'flex';
+    } else bar.style.display = 'none';
+  }
   box.innerHTML = '';
   found.sort(function(a, b) { return (b.updated || 0) - (a.updated || 0); });
   var cnt = document.getElementById('notes-modal-count');
@@ -9316,6 +9345,7 @@ function tagsModalOpen() {
       + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все теги</h3>'
       + '<input id="tags-modal-search" type="text" placeholder="Поиск тега…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
       + '</div>'
+      + '<div id="tags-modal-notesbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;"></div>'
       + '<div id="tags-modal-list" style="display:flex;flex-wrap:wrap;gap:8px;overflow-y:auto;flex:1;align-content:flex-start;"></div>'
       + '<div style="display:flex;gap:8px;margin-top:14px;align-items:center;">'
       + '<button class="btn-secondary" id="tags-modal-reset">Сбросить фильтры</button>'
@@ -9329,10 +9359,10 @@ function tagsModalOpen() {
       selectedTags.length = 0;
       renderTagList();
       renderTagsModalList();
+      renderNotesModalList();
     };
     document.getElementById('tags-modal-search').addEventListener('input', renderTagsModalList);
   }
-  document.getElementById('tags-modal-search').value = '';
   renderTagsModalList();
   ov.classList.add('show');
 }
@@ -9343,7 +9373,45 @@ function tagsModalClose() {
 }
 function renderTagsModalList() {
   var q = (document.getElementById('tags-modal-search')?.value || '').trim().toLowerCase();
-  var tags = getAllTags();
+  var notesQ = (document.getElementById('notes-modal-search')?.value || '').trim();
+  var scopeSet = null;
+  if (notesQ) {
+    scopeSet = new Set();
+    try { var fq = searchNotes(notesQ); if (fq) fq.forEach(function(n) { scopeSet.add(n); }); } catch (e) {}
+    if (scopeSet.size && selectedTags.length > 0) {
+      scopeSet = new Set(Array.from(scopeSet).filter(function(n) {
+        var noteTags = new Set(n.tags || []);
+        return selectedTags.every(function(tag) { return noteTags.has(tag); });
+      }));
+    }
+  }
+  var bar = document.getElementById('tags-modal-notesbar');
+  if (bar) {
+    bar.innerHTML = '';
+    if (notesQ) {
+      var s = document.createElement('span');
+      s.textContent = '\u041f\u043e\u0438\u0441\u043a \u0437\u0430\u043c\u0435\u0442\u043e\u043a: \u00ab' + notesQ + '\u00bb';
+      s.style.cssText = 'font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      bar.appendChild(s);
+      var xb = document.createElement('button');
+      xb.textContent = '\u2715 \u0441\u0431\u0440\u043e\u0441\u0438\u0442\u044c';
+      xb.className = 'btn-secondary';
+      xb.style.cssText = 'padding:2px 8px;font-size:11px;border-radius:var(--radius-sm);border:1px solid var(--border);flex-shrink:0;';
+      xb.onclick = function() {
+        var si = document.getElementById('notes-modal-search');
+        if (si) si.value = '';
+        renderTagsModalList();
+        renderNotesModalList();
+      };
+      bar.appendChild(xb);
+      bar.style.display = 'flex';
+    } else bar.style.display = 'none';
+  }
+  var tags = {};
+  notes.forEach(function(n) {
+    if (scopeSet && !scopeSet.has(n)) return;
+    (n.tags || []).forEach(function(t) { tags[t] = (tags[t] || 0) + 1; });
+  });
   var box = document.getElementById('tags-modal-list');
   if (!box) return;
   box.innerHTML = '';
@@ -9362,6 +9430,7 @@ function renderTagsModalList() {
       else selectedTags.push(tag);
       renderTagList();
       renderTagsModalList();
+      renderNotesModalList();
     };
     box.appendChild(el);
   });
