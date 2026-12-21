@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix33 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix36 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8161,9 +8161,28 @@ async function syncNow(manual) {
   }
   setSyncStatus('Синхронизация\u2026');
   try {
-    var res = await fetch(addr + '/api/pull', syncNetOpts({ cache: 'no-store' }));
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    var data = await res.json();
+    // DELTA-PULL: сначала просим у сервера только изменённое (сервер v10+).
+    // known = карта {id: версия} всех локальных заметок; сервер отдаёт лишь те
+    // заметки, которых у нас нет или у которых серверная версия новее.
+    // Если сервер старый (нет /api/pull-delta) — откат на полный /api/pull.
+    var data = null;
+    try {
+      var known = {};
+      for (var kn = 0; kn < notes.length; kn++) known[notes[kn].id] = Number(notes[kn].updated || notes[kn].created || 0);
+      var rD = await fetch(addr + '/api/pull-delta', syncNetOpts({ method: 'POST', body: JSON.stringify({ known: known, at: Date.now() }) }));
+      if (rD.ok) {
+        var jD = await rD.json();
+        if (jD && jD.ok && jD.delta) {
+          data = jD;
+          try { console.log('[sync] дельта-pull: сервер отдал ' + (jD.notes || []).length + ' из ' + (jD.notesCount || 0) + ' заметок'); } catch (eDL1) {}
+        }
+      }
+    } catch (eDL) {}
+    if (!data) {
+      var res = await fetch(addr + '/api/pull', syncNetOpts({ cache: 'no-store' }));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = await res.json();
+    }
     var tomb = data.tombstones || {};
     var byId = {}, i, sn;
     for (i = 0; i < notes.length; i++) byId[notes[i].id] = notes[i];
@@ -14863,7 +14882,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     // PUSH: отправляем свой кеш, если он свежее серверного
     if(haveLocal&&localSigOk&&(!rData||!rSigOk||Number(localEntry.data.built||0)>Number(rData.built||0))){
       try{
-        var pr=await fetch(addr+'/api/ai-idx-push',syncNetOpts({method:'POST',body:JSON.stringify({bundle:localEntry})}));
+        var pr=await fetch(addr+'/api/ai-idx-push',syncNetOpts({method:'POST',body:JSON.stringify({bundle:{format:'compendium-ai-cache',entry:localEntry}})}));
         if(pr.ok) pushed=true;
       }catch(eP){}
     }

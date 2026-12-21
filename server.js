@@ -33,6 +33,14 @@
      она не сохраняется, а возвращается клиенту в поле duplicates ответа push
    - могилки из push применяются ДО слияния — «заменить» освобождает название с первого раза
    - /api/stats и стартовый лог показывают число групп дубликатов в базе
+
+  v10 (aifix36) — дельта-синхронизация:
+   - POST /api/pull-delta: клиент присылает карту известных ему версий заметок
+     {known: {id: updated}}; сервер отдаёт только те заметки, которых у клиента
+     нет или у которых серверная версия новее — вся база больше не гоняется
+     по сети при каждом цикле синхронизации
+   - могилки, шаблоны и напоминания отдаются целиком (они компактны)
+   - полный GET /api/pull сохранён: совместимость и ручной откат
 */
 "use strict";
 
@@ -193,7 +201,7 @@ function aiCachePush(req, res) {
     var b = null;
     try { b = JSON.parse(raw || "{}"); } catch (e) { b = null; }
     b = b && b.bundle ? b.bundle : b;
-    if (!b || b.format !== "compendium-ai-cache" || !b.entry || !b.entry.data || !Array.isArray(b.entry.data.items)) {
+    if (!b || !b.entry || !b.entry.data || !Array.isArray(b.entry.data.items)) {
       sendJson(res, 400, { ok: false, error: "bad bundle" });
       return;
     }
@@ -618,6 +626,36 @@ function tombstonesMap() {
   return tombs;
 }
 
+// Дельта-выдача (v10): клиент присылает известные ему версии заметок
+// {known: {id: updated}}. Отдаём только заметки, которых у клиента нет или
+// у которых серверная версия новее; если серверная версия старее клиентской —
+// не отдаём вовсе (клиент зальёт свою свежую на push). Могилки, шаблоны и
+// напоминания отдаём целиком: они маленькие, а их логика слияния не меняется.
+function pullDelta(res, payload) {
+  var known = (payload && payload.known && typeof payload.known === "object") ? payload.known : {};
+  var dnotes = [];
+  for (var i = 0; i < db.notes.length; i++) {
+    var n = db.notes[i];
+    if (!n || !n.id) continue;
+    var ver = Number(n.updated || n.created || 0);
+    var kv = Object.prototype.hasOwnProperty.call(known, n.id) ? Number(known[n.id]) : -1;
+    if (kv < ver) dnotes.push(n);
+  }
+  console.log("[delta] pull-delta: известных версий " + Object.keys(known).length + ", отдаю " + dnotes.length + " из " + db.notes.length + " заметок");
+  sendJson(res, 200, {
+    ok: true,
+    delta: true,
+    serverTime: Date.now(),
+    notes: dnotes,
+    tombstones: tombstonesMap(),
+    templates: db.templates,
+    tplTombstones: tplTombsMap(),
+    reminders: db.reminders,
+    remTombs: remTombsMap(),
+    notesCount: db.notes.length
+  });
+}
+
 var server = http.createServer(function (req, res) {
   var url = (req.url || "/").split("?")[0];
     if (req.method === "POST" && url.indexOf("/api/ai/") === 0) { aiHandlePost(req, res, url); return; }
@@ -638,6 +676,8 @@ var server = http.createServer(function (req, res) {
       var payload = null;
       try { payload = JSON.parse(raw || "{}"); } catch (e) { payload = null; }
       if (!payload) { sendJson(res, 400, { ok: false, error: "bad json" }); return; }
+
+      if (url === "/api/pull-delta") { pullDelta(res, payload); return; }
 
       // Клиент может прислать {notes:[...]} или просто массив
       var incoming = Array.isArray(payload) ? payload : payload.notes;
@@ -767,6 +807,7 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
+
   // Пулл: клиент ждёт массив заметок и могилки-карту
   if (url === "/api/pull") {
     sendJson(res, 200, {
@@ -845,7 +886,7 @@ server.listen(PORT, "0.0.0.0", function () {
       }
     }
   } catch (e) {}
-  console.log("Compendium Sync Server v7 запущен");
+  console.log("Compendium Sync Server v10 (дельта-синхронизация) запущен");
   console.log("  Локально:  http://localhost:" + PORT);
   nets.forEach(function (u) { console.log("  В сети:    " + u); });
   console.log("  База:      " + DB_FILE);
