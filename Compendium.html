@@ -7374,7 +7374,7 @@ function checkLinkAcTextarea(textarea, e) {
 
 function showLinkAcItems(anchor, query, onSelect) {
   var q = query.trim().toLowerCase();
-  var items = notes.filter(function(n) { return !currentNote || n.id !== currentNote.id; }).filter(function(n) { return (n.title||'').toLowerCase().includes(q); }).slice(0, 8);
+  var items = notes.filter(function(n) { return !currentNote || n.id !== currentNote.id; }).filter(function(n) { return (n.title||'').toLowerCase().includes(q); }).sort(function(a, b) { return Number(b.updated || b.created || 0) - Number(a.updated || a.created || 0); }).slice(0, 8);
   var hasExact = items.some(function(n) { return (n.title||'').toLowerCase() === q; });
   if (q && !hasExact) items.push({ id: '__new__', title: q, isNew: true });
   if (items.length === 0) { hideLinkAc(); return; }
