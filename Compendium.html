@@ -431,6 +431,18 @@ a { text-decoration: none; color: var(--accent); }
 #mode-toggle { margin-left: 4px; font-size: 16px; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--mac-panel); cursor: pointer; line-height: 1; }
 #mode-toggle:hover { border-color: var(--accent); }
 
+/* ==== Cloud backup buttons (Google Drive / Yandex Disk) ==== */
+#cloud-gdrive-btn, #cloud-yadisk-btn { font-size: 13px; padding: 3px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--mac-panel); cursor: pointer; line-height: 1.2; flex-shrink: 0; }
+#cloud-gdrive-btn:hover, #cloud-yadisk-btn:hover { border-color: var(--accent); }
+#cloud-gdrive-btn { margin-left: auto; }
+/* сдвиг группы облачных кнопок вправо: отступ теперь держит первая облачная кнопка */
+#device-mode-toggle { margin-left: 0; }
+.cloud-token-hint { font-size: 11px; color: var(--text-secondary); margin: -6px 0 10px; line-height: 1.4; }
+.cloud-token-hint a { color: var(--accent); text-decoration: underline; }
+@media (max-width: 768px) {
+  #cloud-gdrive-btn, #cloud-yadisk-btn, #device-mode-toggle { padding: 3px 7px; font-size: 12px; }
+}
+
 /* Table block in notes */
 .block-table { flex: 1; }
 .block-table .table-wrapper { margin: 4px 0; overflow-x: auto; }
@@ -772,8 +784,8 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 </style>
 <link rel="manifest" href="data:application/json;base64,eyJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAibmFtZSI6ICLQmtC+0LzQv9C10L3QtNC40YPQvCIsICJzaG9ydF9uYW1lIjogItCa0L7QvNC/0LXQvdC00LjRg9C8IiwgInN0YXJ0X3VybCI6ICIuLyIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmNWY1ZjciLCAidGhlbWVfY29sb3IiOiAiIzJkNmE0ZiIsICJpY29ucyI6IFt7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogImFueSJ9LCB7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogIm1hc2thYmxlIn0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAiYW55In0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAibWFza2FibGUifV19" />
 <meta name="theme-color" content="#2d6a4f">
-<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
-<link rel="apple-touch-icon" href="favicon-192.png">
+<link rel="icon" type="image/svg+xml" sizes="192x192" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%2316a34a'/%3E%3Cpath d='M56 64h80v84l-40-20-40 20z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%2316a34a'/%3E%3Cpath d='M56 64h80v84l-40-20-40 20z' fill='%23fff'/%3E%3C/svg%3E">
 </head>
 <body>
 <script>
@@ -917,11 +929,11 @@ try { applyDeviceMode(); } catch(e) {}
   <div class="mac-titlebar">
     <div class="traffic-lights">
       <div class="traffic-light tl-red" onclick="window.close()"></div>
-      <div class="traffic-light tl-yellow" onclick="document.documentElement.requestFullscreen(); document.exitFullscreen();"></div>
+      <div class="traffic-light tl-yellow" onclick="try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}"></div>
       <div class="traffic-light tl-green" onclick="document.documentElement.requestFullscreen()"></div>
     </div>
     <div class="mac-titlebar-title"><span class="brand-ico"></span>Компендиум</div>
-    <button id="device-mode-toggle" class="device-mode-btn" onclick="cycleDeviceMode()" title="Режим интерфейса: авто">🔄</button>
+    <button id="cloud-gdrive-btn" class="device-mode-btn" title="Отправить резервную копию на Google Drive">🔺</button><button id="cloud-yadisk-btn" class="device-mode-btn" title="Отправить резервную копию на Яндекс.Диск">☁️</button><button id="device-mode-toggle" class="device-mode-btn" onclick="cycleDeviceMode()" title="Режим интерфейса: авто">🔄</button>
   </div>
 
     <div style="display:flex;flex:1;min-height:0;overflow:hidden;">
@@ -1116,6 +1128,35 @@ try { applyDeviceMode(); } catch(e) {}
     <div style="display:flex;gap:12px;">
       <button id="save-tpl-cancel" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Отмена</button>
       <button id="save-tpl-confirm" style="flex:1;padding:10px;background:var(--accent);color:white;border-radius:var(--radius-sm);font-weight:500;">Сохранить</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="cloud-yadisk-modal">
+  <div style="background:var(--modal-bg);padding:24px;border-radius:var(--radius);width:90%;max-width:420px;box-shadow:var(--shadow-lg);">
+    <h3 style="margin:0 0 12px;color:var(--text-main);">☁️ Отправить на Яндекс.Диск</h3>
+    <div id="cloud-ya-status" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;min-height:16px;white-space:pre-wrap;"></div>
+    <input id="cloud-ya-token" type="password" placeholder="OAuth-токен Яндекс.Диска" style="width:100%;padding:10px;margin-bottom:6px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel-solid);font-size:14px;">
+    <div class="cloud-token-hint">Токен — на <a href="https://yandex.ru/dev/disk/poligon/" target="_blank" rel="noopener">полигоне REST API</a> (кнопка «Получить OAuth-токен»). Хранится только на этом устройстве.</div>
+    <input id="cloud-ya-dir" type="text" placeholder="Папка на Диске, напр. Compendium" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel-solid);font-size:14px;">
+    <input id="cloud-ya-fname" type="text" placeholder="Имя файла" style="width:100%;padding:10px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel-solid);font-size:14px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="cloud-ya-test" style="flex:1 1 auto;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Проверить</button>
+      <button id="cloud-ya-cancel" style="flex:1 1 auto;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Отмена</button>
+      <button id="cloud-ya-send" style="flex:2 1 auto;padding:10px;background:var(--accent);color:white;border-radius:var(--radius-sm);font-weight:500;">Отправить</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="cloud-gdrive-modal">
+  <div style="background:var(--modal-bg);padding:24px;border-radius:var(--radius);width:90%;max-width:420px;box-shadow:var(--shadow-lg);">
+    <h3 style="margin:0 0 12px;color:var(--text-main);">🔺 Отправить на Google Drive</h3>
+    <div id="cloud-gd-status" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;min-height:16px;white-space:pre-wrap;"></div>
+    <input id="cloud-gd-token" type="password" placeholder="OAuth-токен Google (access token)" style="width:100%;padding:10px;margin-bottom:6px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel-solid);font-size:14px;">
+    <div class="cloud-token-hint">Токен удобно получить в <a href="https://developers.google.com/oauthplayground/" target="_blank" rel="noopener">OAuth 2.0 Playground</a>: в настройках включить «Use your own OAuth credentials» (или оставить playground-клиент), область <b>https://www.googleapis.com/auth/drive.file</b>, шаг Exchange. Файл появится в Google Drive.</div>
+    <input id="cloud-gd-fname" type="text" placeholder="Имя файла" style="width:100%;padding:10px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel-solid);font-size:14px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="cloud-gd-test" style="flex:1 1 auto;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Проверить</button>
+      <button id="cloud-gd-cancel" style="flex:1 1 auto;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Отмена</button>
+      <button id="cloud-gd-send" style="flex:2 1 auto;padding:10px;background:var(--accent);color:white;border-radius:var(--radius-sm);font-weight:500;">Отправить</button>
     </div>
   </div>
 </div>
@@ -16176,6 +16217,197 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     });
   }
   window.__pkgOpen=pkgOpenDialog;
+})();
+// ===================== Cloud backup: Yandex Disk / Google Drive =====================
+(function(){
+  function el(id) { return document.getElementById(id); }
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch(e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
+  function fmtGB(b) { if (!b && b !== 0) return '?'; return (Number(b) / 1073741824).toFixed(1) + ' ГБ'; }
+
+  var PROVIDERS = {
+    yadisk: { modal: 'cloud-yadisk-modal', status: 'cloud-ya-status', token: 'cloud-ya-token', send: 'cloud-ya-send', test: 'cloud-ya-test', cancel: 'cloud-ya-cancel', lsTok: 'cloud-yadisk-token', lsDir: 'cloud-yadisk-dir', lsName: 'cloud-yadisk-name' },
+    gdrive: { modal: 'cloud-gdrive-modal', status: 'cloud-gd-status', token: 'cloud-gd-token', send: 'cloud-gd-send', test: 'cloud-gd-test', cancel: 'cloud-gd-cancel', lsTok: 'cloud-gdrive-token', lsName: 'cloud-gdrive-name' }
+  };
+
+  function setStatus(kind, msg, isErr) {
+    var P = PROVIDERS[kind];
+    var s = el(P.status);
+    if (!s) return;
+    s.textContent = msg || '';
+    s.style.color = isErr ? 'var(--danger)' : 'var(--text-secondary)';
+  }
+
+  // Тот же состав данных, что у штатного «Экспорт» (см. exportData): заметки, SQL-запросы,
+  // дашборды, OLAP-сценарии/снапшоты/сравнения, CAD-чертёж, напоминания, шаблоны, журнал, AI-кеш.
+  async function buildCloudPayloadString() {
+    var aiCache = null;
+    try { if (typeof window.aiCacheBundle === 'function') { aiCache = await window.aiCacheBundle(); } } catch(eAIC) { aiCache = null; }
+    var list = (typeof notes !== 'undefined' && notes && notes.length) ? notes.slice().filter(function (n) { return !(n && n.service); }).sort(function(a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); }) : [];
+    var obj = {
+      notes: list,
+      savedQueries: (typeof getSavedQueries === 'function') ? getSavedQueries() : [],
+      dashboards: (typeof dashGetTemplates === 'function') ? dashGetTemplates() : [],
+      olapScenarios: (typeof getOlapScenarios === 'function') ? getOlapScenarios() : [],
+      olapSnapshots: (typeof getOlapSnaps === 'function') ? getOlapSnaps() : [],
+      olapComparisons: (typeof getOlapComps === 'function') ? getOlapComps() : [],
+      cadDrawing: (typeof cadSvcObj === 'function') ? cadSvcObj() : null,
+      reminders: (window.remBridge && window.remBridge.getAll) ? window.remBridge.getAll() : [],
+      templates: (typeof templates !== 'undefined') ? (templates || []) : [],
+      sqlLastInput: (typeof kvLoad === 'function') ? (kvLoad('sql-last-input') || '') : '',
+      actionLog: (typeof getActionLog === 'function') ? getActionLog() : [],
+      actionSessions: (typeof getSessionLog === 'function') ? getSessionLog() : [],
+      aiCache: aiCache
+    };
+    return JSON.stringify(obj);
+  }
+
+  function cloudFnameDefault() {
+    return 'compendium-' + new Date().toISOString().slice(0, 10) + '.json';
+  }
+
+  function setBusy(kind, busy) {
+    var P = PROVIDERS[kind];
+    var send = el(P.send), test = el(P.test);
+    if (send) { send.disabled = busy; send.style.opacity = busy ? '0.5' : ''; send.textContent = busy ? 'Отправляю…' : 'Отправить'; }
+    if (test) { test.disabled = busy; test.style.opacity = busy ? '0.5' : ''; }
+  }
+
+  function openCloudModal(kind) {
+    var P = PROVIDERS[kind];
+    var m = el(P.modal);
+    if (!m) return;
+    el(P.token).value = lsGet(P.lsTok);
+    var fnameEl = el(kind === 'yadisk' ? 'cloud-ya-fname' : 'cloud-gd-fname');
+    if (fnameEl) fnameEl.value = lsGet(P.lsName) || cloudFnameDefault();
+    var dirEl = el('cloud-ya-dir');
+    if (dirEl) dirEl.value = lsGet(P.lsDir) || 'Compendium';
+    setStatus(kind, '', false);
+    setBusy(kind, false);
+    m.classList.add('show');
+    setTimeout(function(){ try { el(P.token).focus(); } catch(eF) {} }, 50);
+  }
+
+  function closeCloudModal(kind) {
+    el(PROVIDERS[kind].modal).classList.remove('show');
+  }
+
+  // ---- Yandex Disk ----
+  async function yandexUpload(text, token, dir, fname) {
+    var H = { 'Authorization': 'OAuth ' + token };
+    dir = (dir || '').replace(/^\/+|\/+$/g, '');
+    if (dir) {
+      var fr = await fetch('https://cloud-api.yandex.net/v1/disk/resources?path=' + encodeURIComponent('disk:/' + dir), { method: 'PUT', headers: H });
+      if (!fr.ok && fr.status !== 409) throw new Error('Создание папки: HTTP ' + fr.status);
+    }
+    var path = 'disk:/' + (dir ? dir + '/' : '') + fname;
+    var r = await fetch('https://cloud-api.yandex.net/v1/disk/resources/upload?path=' + encodeURIComponent(path) + '&overwrite=true', { headers: H });
+    if (r.status === 401) throw new Error('Токен не принят (401). Проверьте OAuth-токен.');
+    if (!r.ok) throw new Error('Запрос ссылки: HTTP ' + r.status);
+    var j = await r.json();
+    if (!j || !j.href) throw new Error('Сервер не вернул ссылку загрузки' + (j && j.message ? ': ' + j.message : ''));
+    setStatus('yadisk', 'Загрузка файла на Диск…');
+    var up = await fetch(j.href, { method: 'PUT', body: new Blob([text], { type: 'application/json' }) });
+    if (!up.ok) throw new Error('Загрузка файла: HTTP ' + up.status);
+    return path;
+  }
+
+  async function yandexCheck(token) {
+    var r = await fetch('https://cloud-api.yandex.net/v1/disk/', { headers: { 'Authorization': 'OAuth ' + token } });
+    if (r.status === 401) throw new Error('Токен не принят (401). Получите новый на полигоне REST API.');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var j = await r.json();
+    return 'Связь есть. Занято: ' + fmtGB(j.used_space) + ' из ' + fmtGB(j.total_space);
+  }
+
+  // ---- Google Drive ----
+  async function gdriveUpload(text, token, fname) {
+    var boundary = 'compendium' + Date.now() + 'x';
+    var meta = JSON.stringify({ name: fname, mimeType: 'application/json' });
+    var pre = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n';
+    var body = new Blob([pre, text, '\r\n--' + boundary + '--\r\n'], { type: 'multipart/related; boundary=' + boundary });
+    setStatus('gdrive', 'Загрузка файла на Диск…');
+    var r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: body
+    });
+    if (r.status === 401) throw new Error('Токен не принят (401). Получите новый в OAuth Playground.');
+    if (r.status === 403) throw new Error('Доступ запрещён (403). Проверьте область drive.file у токена.');
+    if (!r.ok) {
+      var t = '';
+      try { t = await r.text(); } catch(eT) {}
+      throw new Error('HTTP ' + r.status + (t && t.length < 300 ? ': ' + t : ''));
+    }
+    var j = await r.json();
+    return j && j.name ? j.name : fname;
+  }
+
+  async function gdriveCheck(token) {
+    var r = await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (r.status === 401) throw new Error('Токен не принят (401). Получите новый в OAuth Playground.');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var j = await r.json();
+    var q = (j && j.storageQuota) || {};
+    return 'Связь есть. Занято: ' + fmtGB(q.usage) + (q.limit ? ' из ' + fmtGB(q.limit) : ' (безлимит?)');
+  }
+
+  // ---- Общая обвязка ----
+  async function cloudSend(kind) {
+    var P = PROVIDERS[kind];
+    var token = (el(P.token).value || '').trim();
+    var fname = ((el(kind === 'yadisk' ? 'cloud-ya-fname' : 'cloud-gd-fname') || {}).value || '').trim() || cloudFnameDefault();
+    if (!token) { setStatus(kind, 'Сначала вставьте OAuth-токен.', true); return; }
+    lsSet(P.lsTok, token);
+    lsSet(P.lsName, fname);
+    var dir = '';
+    if (kind === 'yadisk') { dir = (el('cloud-ya-dir').value || '').trim(); lsSet(P.lsDir, dir); }
+    setBusy(kind, true);
+    setStatus(kind, 'Сборка резервной копии… (может занять несколько секунд при большой базе)');
+    try {
+      var text = await buildCloudPayloadString();
+      setStatus(kind, 'Отправка ' + (Math.round(text.length / 1024)) + ' КБ…');
+      var where = (kind === 'yadisk') ? await yandexUpload(text, token, dir, fname) : await gdriveUpload(text, token, fname);
+      try { if (typeof logAction === 'function') logAction('облако', (kind === 'yadisk' ? 'Яндекс.Диск' : 'Google Drive') + ': ' + fname); } catch(eL) {}
+      try { if (typeof syncKick === 'function') syncKick(0); } catch(eK) {}
+      setStatus(kind, 'Готово: ' + where + ' — ' + Math.round(text.length / 1024) + ' КБ', false);
+    } catch (e) {
+      var msg = (e && (e.message || String(e))) || 'неизвестная ошибка';
+      if (/Failed to fetch|NetworkError/i.test(msg)) msg = 'Сеть недоступна или запрос заблокирован (CORS/офлайн-режим). Проверьте подключение к интернету.';
+      setStatus(kind, 'Ошибка: ' + msg, true);
+    }
+    setBusy(kind, false);
+  }
+
+  async function cloudTest(kind) {
+    var P = PROVIDERS[kind];
+    var token = (el(P.token).value || '').trim();
+    if (!token) { setStatus(kind, 'Сначала вставьте OAuth-токен.', true); return; }
+    lsSet(P.lsTok, token);
+    setBusy(kind, true);
+    setStatus(kind, 'Проверка связи…');
+    try { setStatus(kind, await (kind === 'yadisk' ? yandexCheck(token) : gdriveCheck(token)), false); }
+    catch (e) { setStatus(kind, 'Ошибка: ' + ((e && e.message) || e), true); }
+    setBusy(kind, false);
+  }
+
+  function wire(kind) {
+    var P = PROVIDERS[kind];
+    var btn = el(kind === 'yadisk' ? 'cloud-yadisk-btn' : 'cloud-gdrive-btn');
+    if (btn) btn.onclick = function() { openCloudModal(kind); };
+    var c = el(P.cancel); if (c) c.onclick = function() { closeCloudModal(kind); };
+    var s = el(P.send); if (s) s.onclick = function() { cloudSend(kind); };
+    var t = el(P.test); if (t) t.onclick = function() { cloudTest(kind); };
+    var m = el(P.modal);
+    if (m) m.addEventListener('click', function(e) { if (e.target === m) closeCloudModal(kind); });
+  }
+
+  function init() {
+    wire('yadisk');
+    wire('gdrive');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
 </script>
 
