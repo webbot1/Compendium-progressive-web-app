@@ -193,6 +193,24 @@ a { text-decoration: none; color: var(--accent); }
 }
 #sidebar-search:focus { outline: none; background-color: var(--mac-panel-solid); box-shadow: 0 0 0 3px var(--accent-light); }
 
+.sidebar-modal-btns {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px 8px; border-bottom: 1px solid var(--border-light); flex-shrink: 0;
+}
+.sidebar-modal-btns button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; box-sizing: border-box;
+  padding: 11px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--mac-panel);
+  color: var(--text-main); font-size: 14px; font-weight: 500;
+  text-align: left; transition: all 0.15s;
+}
+.sidebar-modal-btns button:hover { border-color: var(--accent); background: var(--accent-lighter); }
+.sidebar-modal-btns .sb-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.sidebar-modal-btns .sb-label { display: flex; flex-direction: column; min-width: 0; }
+.sidebar-modal-btns .sb-sub { display: block; font-size: 11px; font-weight: 400; color: var(--text-secondary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 768px) { .sidebar-modal-btns button { padding: 14px; min-height: 48px; } }
+
 #sidebar-tags {
   padding: 8px 14px; border-bottom: 1px solid var(--border-light);
   max-height: 140px; overflow-y: auto; flex-shrink: 0;
@@ -241,6 +259,35 @@ a { text-decoration: none; color: var(--accent); }
 .toolbar-btn:hover { background: var(--gray-light); color: var(--text-main); }
 .toolbar-btn.active { background: var(--accent); color: white; }
 #menu-toggle { display: none; font-size: 20px; padding: 4px 8px; }
+
+/* ===== Разделы: кнопка в тулбаре (только мобильная ширина) и модальное окно ===== */
+#btn-sections { display: none; font-size: 18px; padding: 4px 10px; min-height: 40px; }
+#btn-menu { display: none; font-size: 18px; padding: 4px 10px; min-height: 40px; }
+.menu-modal { background: var(--modal-bg); padding: 20px; border-radius: var(--radius); width: 380px; max-width: 94%; max-height: calc(var(--app-height, 100vh) - 24px); display: flex; flex-direction: column; box-sizing: border-box; }
+.menu-modal h3 { margin: 0; font-size: 16px; white-space: nowrap; }
+.menu-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.menu-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--mac-panel); color: var(--text-main); font-size: 14px; font-weight: 500; text-align: left; transition: all 0.15s; }
+.menu-item:hover { border-color: var(--accent); background: var(--accent-lighter); }
+.menu-item .sb-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.menu-item .menu-sub { font-size: 11px; font-weight: 400; color: var(--text-secondary); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-item.danger { color: var(--danger); border-color: var(--danger); }
+.sections-modal { background: var(--modal-bg); padding: 20px; border-radius: var(--radius); width: 380px; max-width: 94%; max-height: calc(var(--app-height, 100vh) - 24px); display: flex; flex-direction: column; box-sizing: border-box; }
+.sections-modal h3 { margin: 0; font-size: 16px; white-space: nowrap; }
+.sections-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.sec-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--mac-panel); color: var(--text-main); font-size: 14px; font-weight: 500; text-align: left; transition: all 0.15s; }
+.sec-item:hover { border-color: var(--accent); background: var(--accent-lighter); }
+.sec-item.active { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
+.sec-item .sb-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.sec-item .sec-sub { font-size: 11px; font-weight: 400; color: var(--text-secondary); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 768px) {
+  .main-toolbar .toolbar-btn[data-view] { display: none; }
+  #btn-sections { display: block; }
+  #btn-menu { display: block; }
+  .sec-item { padding: 14px; min-height: 48px; }
+  .sections-modal { padding: 14px; width: 340px; }
+  .menu-item { padding: 14px; min-height: 48px; }
+  .menu-modal { padding: 14px; width: 340px; }
+}
 
 #main-content { flex: 1; overflow-y: auto; padding: 24px; max-width: none; margin: 0; width: 100%; min-height: 0; }
 @media (max-width: 768px) { #main-content { max-width: 720px; } }
@@ -948,7 +995,6 @@ try { applyDeviceMode(); } catch(e) {}
         <input type="file" id="import-file" accept=".json" style="display:none">
         <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none">
       </div>
-      <input id="sidebar-search" type="text" placeholder="Поиск...">
       <div id="sync-panel" style="margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);">
         <div id="sync-head" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;cursor:pointer;user-select:none;"><h4 style="margin:0;">Синхронизация <span id="sync-arrow" style="font-size:10px;color:var(--text-secondary);">▾</span></h4><span id="sync-dot" style="font-size:11px;" title="Состояние связи с сервером">&#9898;</span></div>
         <div id="sync-body">
@@ -978,16 +1024,17 @@ try { applyDeviceMode(); } catch(e) {}
 </script>
     </div>
     <div id="theme-switcher"></div>
-    <div id="sidebar-tags">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;"><h4 style="margin:0;">Теги</h4><button id="tags-all-btn" title="Показать все теги" style="border:none;background:transparent;color:var(--accent);font-size:15px;cursor:pointer;padding:0 4px;line-height:1;">⤢</button></div>
-      <input id="tag-filter" type="text" placeholder="Поиск тега…" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;">
-      <div id="tag-list"></div>
+    <div class="sidebar-modal-btns">
+      <button id="sidebar-notes-modal-btn" title="Поиск заметок по заголовку и тексту + фильтр по тегам">
+        <span class="sb-icon">🔎</span><span class="sb-label">Поиск<span class="sb-sub">заметки и теги</span></span>
+      </button>
+      <button id="sidebar-sections-btn" title="Переход между разделами: Заметка, SQL, Граф, Канбан, Лог, ТРИЗ, CAD, Планировщик, AI">
+        <span class="sb-icon">🗂️</span><span class="sb-label">Разделы<span class="sb-sub">заметка, SQL, граф, канбан…</span></span>
+      </button>
+      <button id="sidebar-menu-btn" title="Экспорт (Excel, Word, TXT), сохранение шаблона, дублирование и удаление заметки">
+        <span class="sb-icon">⚙️</span><span class="sb-label">Меню<span class="sb-sub">экспорт, шаблон, действия</span></span>
+      </button>
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:0 8px 4px;">
-      <h4 style="margin:0;">Заметки</h4>
-      <button id="notes-all-btn" title="Все заметки с поиском" style="border:none;background:transparent;color:var(--accent);font-size:15px;cursor:pointer;padding:0 4px;line-height:1;">⤢</button>
-    </div>
-    <div id="sidebar-notes"></div>
     <div id="sidebar-bottom">
       <button id="new-note-btn">+ Новая заметка</button>
       <button id="new-table-btn">⊞ Табличная заметка</button>
@@ -998,6 +1045,8 @@ try { applyDeviceMode(); } catch(e) {}
   <main id="main">
     <div class="main-toolbar">
       <button id="menu-toggle">☰</button>
+      <button class="toolbar-btn" id="btn-sections" title="Разделы">🗂️</button>
+      <button class="toolbar-btn" id="btn-menu" title="Меню">⚙️</button>
       <button class="toolbar-btn active" id="btn-editor" data-view="editor">Заметка</button>
       <button class="toolbar-btn" id="btn-sql" data-view="sql">SQL</button>
       <button class="toolbar-btn" id="btn-graph" data-view="graph">Граф</button>
@@ -1010,9 +1059,9 @@ try { applyDeviceMode(); } catch(e) {}
       <button class="toolbar-btn" id="btn-export-excel" style="display:none;">📊 Excel</button>
       <button class="toolbar-btn" id="btn-export-word" style="display:none;">📄 Word</button>
       <button class="toolbar-btn" id="btn-export-txt" style="display:none;">📄 TXT</button>
-      <button class="toolbar-btn" id="btn-save-tpl" style="margin-left:auto;">💾 Шаблон</button>
-      <button class="toolbar-btn" id="btn-dup">⧉ Дублировать</button>
-      <button class="toolbar-btn" id="btn-delete" style="color:var(--danger);border-color:var(--danger);">🗑 Удалить</button>
+      <button class="toolbar-btn" id="btn-save-tpl" style="display:none;">💾 Шаблон</button>
+      <button class="toolbar-btn" id="btn-dup" style="display:none;">⧉ Дублировать</button>
+      <button class="toolbar-btn" id="btn-delete" style="display:none;color:var(--danger);border-color:var(--danger);">🗑 Удалить</button>
     </div>
     <div id="note-header" class="hidden">
       <input id="note-title-input" type="text" placeholder="Без названия">
@@ -1482,52 +1531,65 @@ function buildBm25Index() {
 function stripLinks(text) {
   return (text||'').replace(/\[\[[^\]]*\]\]/g, '').replace(/https?:\/\/[^\s]+/g, '').replace(/www\.[^\s]+/g, '');
 }
+/*FIX(perf-search1): кеш поискового текста заметки — stripLinks и join считаются один раз на версию заметки, а не на каждый ввод символа*/
+function noteSearchText(n) {
+  var upd = n.updated || 0;
+  var c = n._searchCache;
+  if (c && c.key === upd) return c.text;
+  var parts = [n.title || '', (n.tags || []).join(' ')];
+  if (n.isTableNote) {
+    parts.push(stripLinks((n.columns || []).join(' ')));
+    if (n.rows) { for (var i = 0; i < n.rows.length; i++) parts.push(stripLinks(n.rows[i].join(' '))); }
+    if (n.noteText) parts.push(stripLinks(n.noteText));
+  } else {
+    var blocks = n.blocks || [];
+    for (var i2 = 0; i2 < blocks.length; i2++) {
+      var b = blocks[i2];
+      if (b.type === 'table' && b.rows) { for (var j = 0; j < b.rows.length; j++) parts.push(stripLinks(b.rows[j].join(' '))); }
+      if (b.text) parts.push(stripLinks(b.text));
+    }
+  }
+  var text = parts.join('\n').toLowerCase();
+  var cache = { key: upd, text: text };
+  try { Object.defineProperty(n, '_searchCache', { value: cache, enumerable: false, writable: true, configurable: true }); }
+  catch (e) { n._searchCache = cache; }
+  return text;
+}
+/*FIX(perf-search2): substring-поиск по кешированному тексту вместо RegExp на каждое поле и каждое слово*/
 function searchNotes(query) {
   var q = query.trim();
   if (!q) return null;
-  var words = q.split(/\s+/).filter(Boolean);
-  var regexes = words.map(function(w) {
-    var s = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(s, 'i');
+  var terms = q.split(/\s+/).filter(Boolean).map(function(w) {
+    return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').toLowerCase();
   });
-  function matchesWord(n, regex) {
-    if (regex.test(n.title || '')) return true;
-    if (regex.test((n.tags||[]).join(' '))) return true;
-    if (n.isTableNote) {
-      if (regex.test(stripLinks((n.columns||[]).join(' ')))) return true;
-      if (n.rows) {
-        for (var i = 0; i < n.rows.length; i++) {
-          if (regex.test(stripLinks(n.rows[i].join(' ')))) return true;
-        }
-      }
-      if (n.noteText && regex.test(stripLinks(n.noteText))) return true;
-    } else {
-      var blocks = n.blocks || [];
-      for (var i = 0; i < blocks.length; i++) {
-        var b = blocks[i];
-        if (b.type === 'table' && b.rows) {
-          for (var j = 0; j < b.rows.length; j++) {
-            if (regex.test(stripLinks(b.rows[j].join(' ')))) return true;
-          }
-        }
-        if (b.text && regex.test(stripLinks(b.text))) return true;
-      }
+  var out = [];
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    if (n.service) continue;
+    var text = noteSearchText(n);
+    var ok = true;
+    for (var k = 0; k < terms.length; k++) {
+      if (text.indexOf(terms[k]) === -1) { ok = false; break; }
     }
-    return false;
+    if (ok) out.push(n);
   }
-  return notes.filter(function(n) {
-    if (n.service) return false;
-    for (var k = 0; k < regexes.length; k++) {
-      if (!matchesWord(n, regexes[k])) return false;
-    }
-    return true;
-  });
+  return out;
+}
+/*FIX(perf-search3): debounce ввода — пересчёт списка не на каждый символ*/
+function debounceSearchInput(fn, ms) {
+  var t = null;
+  return function() {
+    var self = this, args = arguments;
+    clearTimeout(t);
+    t = setTimeout(function() { fn.apply(self, args); }, ms);
+  };
 }
 
 // ===================== Sidebar =====================
 function renderSidebar() {
-  var search = document.getElementById('sidebar-search').value;
   var container = document.getElementById('sidebar-notes');
+  if (!container) { renderTagList(); return; }
+  var search = (document.getElementById('sidebar-search')||{}).value || '';
   container.innerHTML = '';
   var filtered = notes.slice().filter(function (n) { return !n.service; });
   if (selectedTags.length > 0) {
@@ -1544,20 +1606,34 @@ function renderSidebar() {
     }
   }
   filtered.sort(function(a,b) { return (b.updated||0) - (a.updated||0); });
-  filtered.forEach(function(n) {
+  /*FIX(perf-search4): DOM ограничен 150 строками, остальное не рендерим — один фрагмент вместо поштучных вставок*/
+  var frag = document.createDocumentFragment();
+  var shown = Math.min(filtered.length, 150);
+  for (var fi = 0; fi < shown; fi++) {
+    var n = filtered[fi];
     var el = document.createElement('div');
     el.className = 'note-item' + (currentNote && currentNote.id === n.id ? ' active' : '');
     var icon = n.isTableNote ? '⊞ ' : '';
     el.textContent = icon + (n.title || 'Без названия');
-    el.onclick = function() { openNote(n.id); if (isMobileUI()) closeSidebar(); };
-    container.appendChild(el);
-  });
+    el._nid = n.id;
+    el.onclick = function() { openNote(this._nid); if (isMobileUI()) closeSidebar(); };
+    frag.appendChild(el);
+  }
+  if (filtered.length > shown) {
+    var more = document.createElement('div');
+    more.className = 'note-item';
+    more.style.color = 'var(--text-secondary)';
+    more.textContent = '… и ещё ' + (filtered.length - shown) + ' — уточните запрос';
+    frag.appendChild(more);
+  }
+  container.appendChild(frag);
   renderTagList();
 }
 function renderTagList() {
+  var container = document.getElementById('tag-list');
+  if (!container) return;
   var tagFilter = (document.getElementById('tag-filter')?.value || '').trim().toLowerCase();
   var tags = getAllTags();
-  var container = document.getElementById('tag-list');
   container.innerHTML = '';
   var sorted = Object.entries(tags).sort(function(a,b){return b[1]-a[1];});
   if (sorted.length === 0) { container.innerHTML = '<span style="color:var(--text-secondary);font-size:12px">Нет тегов</span>'; return; }
@@ -1587,29 +1663,50 @@ function notesModalOpen() {
     ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.id = 'notes-all-modal';
-    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
-      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'
-      + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все заметки</h3>'
-      + '<input id="notes-modal-search" type="text" placeholder="Поиск по заголовку и тексту…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
+    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:640px;max-width:94%;height:min(700px, calc(var(--app-height, 100vh) - 48px));max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
+      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;flex-shrink:0;">'
+      + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Поиск и теги</h3>'
+      + '<input id="notes-modal-search" type="text" placeholder="🔍 Поиск заметок по заголовку и тексту…" style="flex:2 1 180px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:130px;">'
+      + '<input id="tags-modal-search" type="text" placeholder="🍬 Поиск тега…" style="flex:1 1 110px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:100px;">'
       + '</div>'
-      + '<div id="notes-modal-tagsbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;"></div>'
-      + '<div id="notes-modal-list" style="overflow-y:auto;flex:1;"></div>'
-      + '<div style="display:flex;gap:8px;margin-top:14px;align-items:center;">'
+      + '<div id="notes-modal-tagsbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;flex-shrink:0;"></div>'
+      + '<div id="tags-modal-notesbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;flex-shrink:0;"></div>'
+      + '<div style="display:flex;flex-direction:column;flex:1 1 0%;min-height:0;">'
+      + '<div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-secondary);font-weight:600;margin-bottom:4px;flex-shrink:0;">Теги — нажмите, чтобы отфильтровать</div>'
+      + '<div id="tags-modal-list" style="display:flex;flex-wrap:wrap;gap:8px;overflow-y:auto;flex:1 1 0%;min-height:0;align-content:flex-start;padding:2px 0 8px;border-bottom:1px solid var(--border-light);"></div>'
+      + '<div id="notes-modal-list" style="overflow-y:auto;flex:1 1 0%;min-height:0;margin-top:8px;"></div>'
+      + '</div>'
+      + '<div style="display:flex;gap:8px;margin-top:14px;align-items:center;flex-shrink:0;">'
       + '<div id="notes-modal-count" style="font-size:12px;color:var(--text-secondary);"></div>'
+      + '<button class="btn-secondary" id="tags-modal-reset">Сбросить всё</button>'
       + '<button class="btn-primary" id="notes-modal-done" style="margin-left:auto;">Готово</button>'
       + '</div>'
       + '</div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function(e) { if (e.target === ov) notesModalClose(); });
     document.getElementById('notes-modal-done').onclick = notesModalClose;
-    document.getElementById('notes-modal-search').addEventListener('input', function() { renderNotesModalList(); renderTagsModalList(); });
+    document.getElementById('tags-modal-reset').onclick = function() {
+      selectedTags.length = 0;
+      var s1 = document.getElementById('notes-modal-search'); if (s1) s1.value = '';
+      var s2 = document.getElementById('tags-modal-search'); if (s2) s2.value = '';
+      renderTagList();
+      renderTagsModalList();
+      renderNotesModalList();
+    };
+    document.getElementById('notes-modal-search').addEventListener('input', debounceSearchInput(function() { renderNotesModalList(); renderTagsModalList(); }, 200)); /*FIX(perf-search3):*/
+    document.getElementById('tags-modal-search').addEventListener('input', renderTagsModalList);
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && ov.classList.contains('show')) notesModalClose();
+    });
   }
+  renderTagsModalList();
   renderNotesModalList();
   ov.classList.add('show');
 }
 function notesModalClose() {
   var ov = document.getElementById('notes-all-modal');
   if (ov) ov.classList.remove('show');
+  renderSidebar();
 }
 function renderNotesModalList() {
   var box = document.getElementById('notes-modal-list');
@@ -1656,23 +1753,37 @@ function renderNotesModalList() {
     box.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;padding:10px;">Ничего не найдено</div>';
     return;
   }
-  var meta = '';
-  found.forEach(function(n) {
+  /*FIX(perf-search4): DOM ограничен 200 строками, остальное не рендерим — один фрагмент вместо поштучных вставок*/
+  var frag = document.createDocumentFragment();
+  var shown = Math.min(found.length, 200);
+  for (var fi = 0; fi < shown; fi++) {
+    var n = found[fi];
     var el = document.createElement('div');
     el.className = 'note-item';
     el.style.padding = '9px 12px';
     var t = document.createElement('div');
     t.textContent = (n.isTableNote ? '\u229e ' : '') + (n.title || 'Без названия');
     t.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;';
+    var meta = '';
     try { meta = n.updated ? new Date(n.updated).toLocaleString() : ''; } catch (e) { meta = ''; }
     var d = document.createElement('div');
     d.textContent = meta;
     d.style.cssText = 'font-size:11px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     el.appendChild(t);
     el.appendChild(d);
-    el.onclick = function() { notesModalClose(); openNote(n.id); if (isMobileUI()) closeSidebar(); };
-    box.appendChild(el);
-  });
+    el._nid = n.id;
+    el.onclick = function() { notesModalClose(); openNote(this._nid); if (isMobileUI()) closeSidebar(); };
+    frag.appendChild(el);
+  }
+  if (found.length > shown) {
+    var more = document.createElement('div');
+    more.className = 'note-item';
+    more.style.padding = '9px 12px';
+    more.style.color = 'var(--text-secondary)';
+    more.textContent = '… и ещё ' + (found.length - shown) + ' — уточните запрос';
+    frag.appendChild(more);
+  }
+  box.appendChild(frag);
 }
 
 // ===================== Action log + Gantt =====================
@@ -2766,9 +2877,9 @@ function showEmptyState() {
   document.getElementById('log-view').classList.add('hidden');
   document.getElementById('backlinks-section').innerHTML = '';
   document.getElementById('empty-state').classList.remove('hidden');
-  document.getElementById('btn-export-excel').style.display = 'none';
-  document.getElementById('btn-export-word').style.display = 'none';
-  document.getElementById('btn-export-txt').style.display = 'none';
+  setExportVisible('excel', false);
+  setExportVisible('word', false);
+  setExportVisible('txt', false);
 }
 
 function openNote(id) {
@@ -2798,16 +2909,16 @@ function openNote(id) {
   if (note.isTableNote) {
     document.getElementById('editor-view').classList.add('hidden');
     document.getElementById('table-view').classList.remove('hidden');
-    document.getElementById('btn-export-excel').style.display = '';
-    document.getElementById('btn-export-word').style.display = 'none';
-    document.getElementById('btn-export-txt').style.display = 'none';
+    setExportVisible('excel', true);
+    setExportVisible('word', false);
+    setExportVisible('txt', false);
     renderTableNoteEditor();
   } else {
     document.getElementById('editor-view').classList.remove('hidden');
     document.getElementById('table-view').classList.add('hidden');
-    document.getElementById('btn-export-excel').style.display = 'none';
-    document.getElementById('btn-export-word').style.display = '';
-    document.getElementById('btn-export-txt').style.display = '';
+    setExportVisible('excel', false);
+    setExportVisible('word', true);
+    setExportVisible('txt', true);
     renderBlocks();
   }
   renderBacklinks();
@@ -4160,10 +4271,10 @@ function switchView(view) {
   document.getElementById('planner-view').classList.toggle('hidden', view !== 'planner');
   document.getElementById('ai-view').classList.toggle('hidden', view !== 'ai');
   document.getElementById('empty-state').classList.toggle('hidden', view !== 'editor' || notes.length > 0);
-  document.getElementById('btn-export-excel').style.display = (view === 'editor' && currentNote && currentNote.isTableNote) ? '' : 'none';
+  setExportVisible('excel', view === 'editor' && currentNote && currentNote.isTableNote);
   var isTextNote = (view === 'editor' && currentNote && !currentNote.isTableNote);
-  document.getElementById('btn-export-word').style.display = isTextNote ? '' : 'none';
-  document.getElementById('btn-export-txt').style.display = isTextNote ? '' : 'none';
+  setExportVisible('word', isTextNote);
+  setExportVisible('txt', isTextNote);
 
   if (view === 'editor') { mc.style.maxWidth = (isMobileUI() ? '720px' : 'none'); mc.style.padding = '0 24px 24px'; }
   else if (view === 'sql') { mc.style.maxWidth = 'none'; mc.style.padding = '0'; initSqlView(); }
@@ -7298,6 +7409,147 @@ function exportWord() {
   setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
+// ===================== Разделы: модальное окно =====================
+var SECTIONS = [
+  { id: 'editor', name: 'Заметка', icon: '📝', sub: 'текст и таблицы' },
+  { id: 'sql', name: 'SQL', icon: '🗄️', sub: 'запросы к таблицам' },
+  { id: 'graph', name: 'Граф', icon: '🕸️', sub: 'связи заметок' },
+  { id: 'kanban', name: 'Канбан', icon: '🗃️', sub: 'доска по статусам' },
+  { id: 'log', name: 'Лог', icon: '📋', sub: '' },
+  { id: 'triz', name: 'ТРИЗ', icon: '🧠', sub: '' },
+  { id: 'cad', name: 'CAD', icon: '📐', sub: '' },
+  { id: 'planner', name: 'Планировщик', icon: '📅', sub: 'задачи и календарь' },
+  { id: 'ai', name: 'AI', icon: '🤖', sub: 'ассистент' }
+];
+function sectionsModalClose() {
+  var ov = document.getElementById('sections-modal');
+  if (ov) ov.classList.remove('show');
+}
+function sectionsModalOpen() {
+  var ov = document.getElementById('sections-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'modal-overlay';
+    ov.id = 'sections-modal';
+    var list = SECTIONS.map(function(s) {
+      return '<button class="sec-item" data-view="' + s.id + '">'
+        + '<span class="sb-icon">' + s.icon + '</span><span>' + s.name + '</span>'
+        + (s.sub ? '<span class="sec-sub">' + s.sub + '</span>' : '')
+        + '</button>';
+    }).join('');
+    ov.innerHTML = '<div class="sections-modal">'
+      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-shrink:0;">'
+      + '<h3>Разделы</h3>'
+      + '<button class="btn-primary" id="sections-done" style="margin-left:auto;">Готово</button>'
+      + '</div>'
+      + '<div class="sections-list">' + list + '</div>'
+      + '</div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e) { if (e.target === ov) sectionsModalClose(); });
+    document.getElementById('sections-done').onclick = sectionsModalClose;
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && ov.classList.contains('show')) sectionsModalClose();
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll('.sec-item'), function(btn) {
+      btn.onclick = function() {
+        sectionsModalClose();
+        try { switchView(btn.getAttribute('data-view')); } catch(e) {}
+        if (typeof closeSidebar === 'function') closeSidebar();
+      };
+    });
+  }
+  Array.prototype.forEach.call(ov.querySelectorAll('.sec-item'), function(btn) {
+    btn.classList.toggle('active', typeof currentView !== 'undefined' && btn.getAttribute('data-view') === currentView);
+  });
+  ov.classList.add('show');
+}
+(function(){
+  function wireSectionsBtn() {
+    var sb = document.getElementById('sidebar-sections-btn');
+    if (sb && !sb.__secWired) { sb.__secWired = true; sb.onclick = sectionsModalOpen; }
+    var tb = document.getElementById('btn-sections');
+    if (tb && !tb.__secWired) { tb.__secWired = true; tb.onclick = sectionsModalOpen; }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSectionsBtn);
+  else wireSectionsBtn();
+})();
+
+// ===================== Меню: экспорт, шаблон, дублирование, удаление =====================
+function setExportVisible(kind, vis) {
+  var tb = document.getElementById('btn-export-' + kind);
+  if (tb) tb.style.display = 'none';
+  var mi = document.getElementById('menu-export-' + kind);
+  if (mi) mi.style.display = vis ? '' : 'none';
+}
+function menuModalClose() {
+  var ov = document.getElementById('menu-modal');
+  if (ov) ov.classList.remove('show');
+}
+function menuModalOpen() {
+  var ov = document.getElementById('menu-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'modal-overlay';
+    ov.id = 'menu-modal';
+    ov.innerHTML = '<div class="menu-modal">'
+      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-shrink:0;">'
+      + '<h3>Меню</h3>'
+      + '<button class="btn-primary" id="menu-done" style="margin-left:auto;">Готово</button>'
+      + '</div>'
+      + '<div class="menu-list">'
+      + '<button class="menu-item" id="menu-export-excel"><span class="sb-icon">📊</span><span>Excel</span><span class="menu-sub">таблица</span></button>'
+      + '<button class="menu-item" id="menu-export-word"><span class="sb-icon">📄</span><span>Word</span><span class="menu-sub">документ</span></button>'
+      + '<button class="menu-item" id="menu-export-txt"><span class="sb-icon">📄</span><span>TXT</span><span class="menu-sub">текст</span></button>'
+      + '<button class="menu-item" id="menu-save-tpl"><span class="sb-icon">💾</span><span>Шаблон</span><span class="menu-sub">сохранить заметку</span></button>'
+      + '<button class="menu-item" id="menu-dup"><span class="sb-icon">⧉</span><span>Дублировать</span><span class="menu-sub">копия заметки</span></button>'
+      + '<button class="menu-item danger" id="menu-delete"><span class="sb-icon">🗑</span><span>Удалить</span><span class="menu-sub">текущая заметка</span></button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e) { if (e.target === ov) menuModalClose(); });
+    document.getElementById('menu-done').onclick = menuModalClose;
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && ov.classList.contains('show')) menuModalClose();
+    });
+    var menuActions = {
+      'menu-export-excel': exportExcel,
+      'menu-export-word': exportWord,
+      'menu-export-txt': exportTxt,
+      'menu-save-tpl': saveCurrentAsTemplate,
+      'menu-dup': duplicateNote,
+      'menu-delete': deleteNote
+    };
+    Object.keys(menuActions).forEach(function(mid) {
+      var btn = document.getElementById(mid);
+      btn.onclick = function() {
+        menuModalClose();
+        try { menuActions[mid](); } catch (eMenu) {}
+        if (typeof closeSidebar === 'function') closeSidebar();
+      };
+    });
+  }
+  var hasNote = (typeof currentNote !== 'undefined') && !!currentNote;
+  setExportVisible('excel', hasNote && !!currentNote.isTableNote);
+  setExportVisible('word', hasNote && !currentNote.isTableNote);
+  setExportVisible('txt', hasNote && !currentNote.isTableNote);
+  var mIds = ['menu-save-tpl', 'menu-dup', 'menu-delete'];
+  for (var i = 0; i < mIds.length; i++) {
+    var el = document.getElementById(mIds[i]);
+    if (el) el.style.display = hasNote ? '' : 'none';
+  }
+  ov.classList.add('show');
+}
+(function(){
+  function wireMenuBtn() {
+    var sb = document.getElementById('sidebar-menu-btn');
+    if (sb && !sb.__menuWired) { sb.__menuWired = true; sb.onclick = menuModalOpen; }
+    var tb = document.getElementById('btn-menu');
+    if (tb && !tb.__menuWired) { tb.__menuWired = true; tb.onclick = menuModalOpen; }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireMenuBtn);
+  else wireMenuBtn();
+})();
+
 // ===================== Sidebar mobile =====================
 function openSidebar() { document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebar-overlay').classList.add('show'); }
 function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebar-overlay').classList.remove('show'); }
@@ -7668,13 +7920,18 @@ function setupEvents() {
   });
   tagInput.addEventListener('blur', function() { var val = tagInput.value.trim(); if (val) { addTag(val); tagInput.value = ''; } });
 
-  document.getElementById('sidebar-search').addEventListener('input', function() { renderSidebar(); });
+  var sbSearch = document.getElementById('sidebar-search');
+  if (sbSearch) sbSearch.addEventListener('input', debounceSearchInput(function() { renderSidebar(); }, 200)); /*FIX(perf-search3):*/
   var tagFilterInput = document.getElementById('tag-filter');
   if (tagFilterInput) tagFilterInput.addEventListener('input', function() { renderTagList(); });
   var tagsAllBtn = document.getElementById('tags-all-btn');
   if (tagsAllBtn) tagsAllBtn.onclick = tagsModalOpen;
   var notesAllBtn = document.getElementById('notes-all-btn');
   if (notesAllBtn) notesAllBtn.onclick = notesModalOpen;
+  var sbNotesBtn = document.getElementById('sidebar-notes-modal-btn');
+  if (sbNotesBtn) sbNotesBtn.onclick = notesModalOpen;
+  var sbTagsBtn = document.getElementById('sidebar-tags-modal-btn');
+  if (sbTagsBtn) sbTagsBtn.onclick = tagsModalOpen;
 
   document.getElementById('btn-editor').onclick = function() { switchView('editor'); };
   document.getElementById('btn-sql').onclick = function() { switchView('sql'); };
@@ -9398,42 +9655,12 @@ function dashRender() {
 }
 
 // --- попап всех тегов ---
+// --- единое окно поиска: алиасы старых имён ---
 function tagsModalOpen() {
-  var ov = document.getElementById('tags-all-modal');
-  if (!ov) {
-    ov = document.createElement('div');
-    ov.className = 'modal-overlay';
-    ov.id = 'tags-all-modal';
-    ov.innerHTML = '<div style="background:var(--modal-bg);padding:20px;border-radius:var(--radius);width:560px;max-width:90%;max-height:calc(var(--app-height, 100vh) - 24px);display:flex;flex-direction:column;box-sizing:border-box;">'
-      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'
-      + '<h3 style="margin:0;font-size:16px;white-space:nowrap;">Все теги</h3>'
-      + '<input id="tags-modal-search" type="text" placeholder="Поиск тега…" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-main);font-size:13px;box-sizing:border-box;min-width:0;">'
-      + '</div>'
-      + '<div id="tags-modal-notesbar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;"></div>'
-      + '<div id="tags-modal-list" style="display:flex;flex-wrap:wrap;gap:8px;overflow-y:auto;flex:1;align-content:flex-start;"></div>'
-      + '<div style="display:flex;gap:8px;margin-top:14px;align-items:center;">'
-      + '<button class="btn-secondary" id="tags-modal-reset">Сбросить фильтры</button>'
-      + '<button class="btn-primary" id="tags-modal-done" style="margin-left:auto;">Готово</button>'
-      + '</div>'
-      + '</div>';
-    document.body.appendChild(ov);
-    ov.addEventListener('click', function(e) { if (e.target === ov) tagsModalClose(); });
-    document.getElementById('tags-modal-done').onclick = tagsModalClose;
-    document.getElementById('tags-modal-reset').onclick = function() {
-      selectedTags.length = 0;
-      renderTagList();
-      renderTagsModalList();
-      renderNotesModalList();
-    };
-    document.getElementById('tags-modal-search').addEventListener('input', renderTagsModalList);
-  }
-  renderTagsModalList();
-  ov.classList.add('show');
+  notesModalOpen();
 }
 function tagsModalClose() {
-  var ov = document.getElementById('tags-all-modal');
-  if (ov) ov.classList.remove('show');
-  renderSidebar();
+  notesModalClose();
 }
 function renderTagsModalList() {
   var q = (document.getElementById('tags-modal-search')?.value || '').trim().toLowerCase();
