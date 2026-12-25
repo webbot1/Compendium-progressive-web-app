@@ -3441,7 +3441,12 @@ function createTableBlockEl(block, index) {
         currentNote.updated = Date.now();
         clearTimeout(saveTimer);
         saveTimer = setTimeout(function() { dbPut(currentNote); }, 400);
+        /*FIX(live): ширина столбца таблицы-блока пересчитывается сразу после правки*/
+        tblRefitBlockCols(block, numCols, tableEl);
       });
+      input.addEventListener('input', function() { tblGrowColInput(tableEl, parseInt(this.dataset.c, 10), colWB, tableEl._colFit, this.value, 600); });
+      /*FIX(live): Enter подтверждает ячейку*/
+      input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
       input.dataset.r = r; input.dataset.c = c2;
       td.appendChild(input); tr.appendChild(td);
     }
@@ -3661,8 +3666,13 @@ function renderTableNoteEditor() {
               else if (n.formulas) delete n.formulas[fk];
               n.rows[r2][c2] = this.value; n.updated=Date.now(); clearTimeout(saveTimer); saveTimer=setTimeout(function(){dbPut(n);},400);
               tblFormulaAfterEdit(n, fk);
+              /*FIX(live): в только что отредактированной формульной ячейке сразу показываем результат*/
+              if (this.value && this.value.charAt(0) === '=') this.value = (n.rows[r2][c2] === undefined || n.rows[r2][c2] === null) ? '' : String(n.rows[r2][c2]);
             }
           });
+          input.addEventListener('input', function() { tblGrowColInput(table, ci, colW, table._colFit, this.value, 800); });
+          /*FIX(live): Enter подтверждает ячейку и запускает пересчёт*/
+          input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
           input.addEventListener('focus', function() {
             var r2 = parseInt(this.dataset.vsR), c2 = parseInt(this.dataset.vsC);
             if (n.formulas && n.formulas[r2 + ',' + c2]) { this.value = n.formulas[r2 + ',' + c2]; this.select(); }
@@ -3730,7 +3740,12 @@ function renderTableNoteEditor() {
           else if (n.formulas) delete n.formulas[fk];
           n.rows[ri][ci] = this.value; n.updated=Date.now(); clearTimeout(saveTimer); saveTimer=setTimeout(function(){dbPut(n);},400);
           tblFormulaAfterEdit(n, fk);
+          /*FIX(live): в только что отредактированной формульной ячейке сразу показываем результат*/
+          if (this.value && this.value.charAt(0) === '=') this.value = (n.rows[ri][ci] === undefined || n.rows[ri][ci] === null) ? '' : String(n.rows[ri][ci]);
         });
+        input.addEventListener('input', function() { tblGrowColInput(table, ci, colW, table._colFit, this.value, 800); });
+        /*FIX(live): Enter подтверждает ячейку и запускает пересчёт*/
+        input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
         input.addEventListener('focus', function() {
           if (n.formulas && n.formulas[ri + ',' + ci]) { this.value = n.formulas[ri + ',' + ci]; this.select(); }
         });
@@ -3833,6 +3848,42 @@ function tblApplyColW(table, colW) {
 function tblMeasureCtx() {
   if (!tblMeasureCtx._cv) tblMeasureCtx._cv = document.createElement('canvas');
   return tblMeasureCtx._cv.getContext('2d');
+}
+/*FIX(live): мгновенный пересчёт ширины столбцов табличной заметки после правки*/
+function tblRefitTableCols(n, tableEl) {
+  if (!n || !n.columns || !n.rows || !tableEl || !tableEl._colEls) return;
+  var mctx = tblMeasureCtx();
+  var colW = tblGetColWidths(n);
+  for (var ci = 0; ci < n.columns.length; ci++) {
+    if (colW[ci]) continue;
+    var vals = [];
+    for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][ci]);
+    var fw = tblFitCol(mctx, vals, n.columns[ci], 70, 800);
+    if (tableEl._colFit) tableEl._colFit[ci] = fw;
+    if (n._fitCache && n._fitCache.fitW) n._fitCache.fitW[ci] = fw;
+    if (tableEl._colEls[ci + 1]) tableEl._colEls[ci + 1].style.width = fw + 'px';
+  }
+}
+/*FIX(live): то же для таблиц-блоков внутри обычных заметок*/
+function tblRefitBlockCols(block, numCols, tableEl) {
+  if (!block || !block.rows || !tableEl || !tableEl._colEls) return;
+  var mctx = tblMeasureCtx();
+  var colWB = tblGetBlockColW(block, numCols);
+  for (var bc = 0; bc < numCols; bc++) {
+    if (colWB[bc]) continue;
+    var bvals = [];
+    block.rows.forEach(function(br) { bvals.push(br[bc]); });
+    var fw = tblFitCol(mctx, bvals, indexToCol(bc), 44, 600);
+    if (tableEl._colFit) tableEl._colFit[bc] = fw;
+    if (tableEl._colEls[bc + 1]) tableEl._colEls[bc + 1].style.width = fw + 'px';
+  }
+}
+/*FIX(live): колонка растягивается прямо во время набора (только расширение, без сжатия)*/
+function tblGrowColInput(tableEl, ci, colWArr, fitArr, val, max) {
+  if (!tableEl || !tableEl._colEls || !tableEl._colEls[ci + 1]) return;
+  var w = tblMeasureW(tblMeasureCtx(), val, 14) + 18;
+  var cur = (colWArr && colWArr[ci]) ? colWArr[ci] : (fitArr ? (fitArr[ci] || 0) : 0);
+  if (w > cur && w <= (max || 800)) tableEl._colEls[ci + 1].style.width = w + 'px';
 }
 function tblMeasureW(ctx, text, fontSize, weight) {
   ctx.font = (weight || '400') + ' ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -10067,23 +10118,25 @@ function tblFormulaEval(src, n, cellVal) {
   return ev(ast);
 }
 
+/*FIX(live): пересчёт формул и ширины столбцов сразу после правки ячейки*/
 function tblFormulaAfterEdit(n, fk) {
   tblFormulaCompute(n);
   var act = document.activeElement;
   var els = document.querySelectorAll('#table-view .cell-input');
   for (var i = 0; i < els.length; i++) {
     var el = els[i];
-    if (el === act) continue;
     var rr = parseInt(el.dataset.vsR, 10), cc = parseInt(el.dataset.vsC, 10);
     if (isNaN(rr) || isNaN(cc) || !n.rows[rr]) continue;
     var isf = !!(n.formulas && n.formulas[rr + ',' + cc]);
-    el.classList.toggle('cell-formula', isf);
     var iscc = !!(n.colFormulas && n.colFormulas[cc]);
+    el.classList.toggle('cell-formula', isf);
     el.classList.toggle('cell-colformula', iscc);
     el.readOnly = iscc;
     if (iscc) el.title = String(n.colFormulas[cc]); else el.removeAttribute('title');
-    if (!isf) el.value = (n.rows[rr][cc] === undefined || n.rows[rr][cc] === null) ? '' : String(n.rows[rr][cc]);
+    /*FIX(live): формульные ячейки тоже показывают вычисленное значение (кроме той, что в фокусе — в ней остаётся формула до ухода фокуса)*/
+    if (el !== act) el.value = (n.rows[rr][cc] === undefined || n.rows[rr][cc] === null) ? '' : String(n.rows[rr][cc]);
   }
+  tblRefitTableCols(n, document.querySelector('#table-view table.table-note-editor'));
 }
 
 function tblFormulaShiftRefs(f, rowPos, rowDelta, colPos, colDelta) {
