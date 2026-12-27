@@ -168,7 +168,8 @@ a { text-decoration: none; color: var(--accent); }
   -webkit-backdrop-filter: saturate(180%) blur(40px);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column;
-  z-index: 100; overflow: hidden;
+  /*FIX(i18nbtn2): сайдбар прокручивается по вертикали — на невысоких экранах всё меню доступно свайпом*/
+  z-index: 100; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
 }
 .sidebar-header { padding: 10px 14px; border-bottom: 1px solid var(--border-light); flex-shrink: 0; }
 .sidebar-header h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text-main); letter-spacing: -0.3px; }
@@ -233,7 +234,11 @@ a { text-decoration: none; color: var(--accent); }
 .note-item:hover { background: var(--gray-light); }
 .note-item.active { background: var(--accent-light); color: var(--accent); font-weight: 500; }
 
-#sidebar-bottom { display: flex; flex-direction: column; flex-shrink: 0; }
+/*FIX(i18nbtn2): нижний блок прилипает к низу сайдбара — «Куб» и кнопка языков всегда видны
+  целиком, даже когда меню выше экрана. margin-top:auto прижимает блок к низу при свободном
+  месте, sticky удерживает его в кадре при прокрутке, safe-area отступ — для системной
+  панели Android в полноэкранных режимах*/
+#sidebar-bottom { display: flex; flex-direction: column; flex-shrink: 0; position: sticky; bottom: 0; z-index: 3; margin-top: auto; background: var(--mac-sidebar); border-top: 1px solid var(--border-light); padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px)); }
 #new-note-btn, #new-table-btn {
   margin: 4px 8px; padding: 8px;
   border: 1px dashed var(--border); border-radius: var(--radius-sm);
@@ -901,7 +906,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 
 /*FIX(pinch1): масштаб таблиц — щипок пальцами как в Excel.
   touch-action запрещает браузеру зумить страницу над таблицей, чтобы жест обрабатывала сама таблица*/
-.table-note-wrapper, .query-result-wrapper, .olap-table-wrap, .block-table .table-wrapper { touch-action: pan-x pan-y; overflow-anchor: none; } /*FIX(pinch6): браузерный scroll-якорь не должен подтягивать прокрутку при пересборке строк виртуального скролла — это источник дёрганья без клавиатуры*/
+.table-note-wrapper, .query-result-wrapper, .olap-table-wrap, .block-table .table-wrapper { touch-action: pan-x pan-y; overflow-anchor: none; } /*FIX(pinch6): overflow-anchor не даёт браузеру «дотягивать» прокрутку при перестройке строк*/
 .tbl-zoom-badge { position: fixed; z-index: 99999; display: none; pointer-events: none; padding: 2px 9px; border-radius: 10px; background: var(--mac-panel-solid, #fff); color: var(--text-main); border: 1px solid var(--border); box-shadow: var(--shadow-md); font-size: 12px; font-weight: 600; }
 </style>
 <link rel="manifest" href="data:application/json;base64,eyJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAibmFtZSI6ICLQmtC+0LzQv9C10L3QtNC40YPQvCIsICJzaG9ydF9uYW1lIjogItCa0L7QvNC/0LXQvdC00LjRg9C8IiwgInN0YXJ0X3VybCI6ICIuLyIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmNWY1ZjciLCAidGhlbWVfY29sb3IiOiAiIzJkNmE0ZiIsICJpY29ucyI6IFt7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogImFueSJ9LCB7InNyYyI6ICJmYXZpY29uLTE5Mi5wbmciLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogIm1hc2thYmxlIn0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAiYW55In0sIHsic3JjIjogImZhdmljb24tNTEyLnBuZyIsICJzaXplcyI6ICI1MTJ4NTEyIiwgInR5cGUiOiAiaW1hZ2UvcG5nIiwgInB1cnBvc2UiOiAibWFza2FibGUifV19" />
@@ -1543,7 +1548,9 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', function() {
     setAppHeight();
     //FIX(kbfix1): iOS при открытой клавиатуре сдвигает страницу вверх к полю — возвращаем окно на место
-    if (__kbState && window.visualViewport && window.visualViewport.offsetTop > 60) {
+    /*FIX(pinch6): во время прокрутки таблицы с открытой клавиатурой не дёргаем окно назад —
+      возврат к 0 применяется после окончания прокрутки*/
+    if (__kbState && !tblVsHoldActive() && window.visualViewport && window.visualViewport.offsetTop > 60) {
       try { window.scrollTo(0, 0); } catch (eVVS) {}
     }
   });
@@ -1582,14 +1589,12 @@ function ensureFocusVisibleSoon(delay) {
 }
 //FIX(kbfix1): держать курсор или поле видимым над клавиатурой на любом экране
 function ensureFocusVisible() {
-  /*FIX(pinch4): не прокручиваем к фокусу сразу после служебного восстановления фокуса
-    виртуальным скроллом: иначе при прокрутке с выделенной ячейкой этот хендлер
-    возвращает таблицу к ячейке. Если после восстановления фокус уводят тапом в другую
-    ячейку — активным становится другой input, и ограничение не мешает*/
-  if (window.__vsNoScrollEl && document.activeElement === window.__vsNoScrollEl &&
-      Date.now() - window.__vsNoScrollAt < 700) return;
   var t = document.activeElement;
   if (!isKbEditable(t)) return;
+  /*FIX(pinch6): во время прокрутки таблицы и сразу после служебного восстановления фокуса
+    не автопрокручиваемся к ячейке — иначе прокрутка «возвращается» к ячейке и дёргается.
+    Ограничение касается только ячеек таблиц; редактор текста работает как раньше*/
+  if (isTblCellInput(t) && tblVsHoldActive()) return;
   var vv = window.visualViewport;
   var vh = vv ? Math.round(vv.height) : window.innerHeight;
   var vtop = vv ? Math.round(vv.offsetTop) : 0;
@@ -1602,13 +1607,6 @@ function ensureFocusVisible() {
     if (!r || (!r.height && !r.width)) { try { r = t.getBoundingClientRect(); } catch (eEfR2) { return; } }
   } else { try { r = t.getBoundingClientRect(); } catch (eEfR3) { return; } }
   if (!r) return;
-  /*FIX(pinch6): во время прокрутки таблицы и 400 мс после неё автопрокрутка к сфокусированной
-    ячейке выключена — иначе скролл с открытой клавиатурой дёргается. Исключение: ячейка,
-    целиком ушедшая за экран, всё равно подводится к видимости*/
-  if (window.__tblWrapScrollAt && Date.now() - window.__tblWrapScrollAt < 400 &&
-      t.classList && t.classList.contains('cell-input') && r) {
-    if (r.bottom > vtop && r.top < vtop + vh) return;
-  }
   if (r.top >= vtop + 4 && r.bottom <= vtop + vh - 4) return; // уже видно целиком
   var anchor = vtop + Math.round(vh * 0.35); // caret — на треть высоты видимой области
   var dy = r.bottom > vtop + vh ? r.bottom - anchor : r.top - anchor;
@@ -1624,7 +1622,6 @@ function ensureFocusVisible() {
   }
   if (!sp) sp = document.scrollingElement || document.documentElement;
   var before = sp.scrollTop;
-  window.__efvAt = Date.now(); /*FIX(pinch6): собственная прокрутка к фокусу не помечается как пользовательская*/
   sp.scrollTop = before + dy;
   if (Math.abs((sp.scrollTop - before) - dy) > 4) { try { window.scrollBy(0, dy - (sp.scrollTop - before)); } catch (eEfW) {} }
 }
@@ -3851,15 +3848,22 @@ function renderTableNoteEditor() {
     var vsLastWin = null;
     function renderVsRows() {
       saveFocusedVsInput();
-      /*FIX(pinch2): окно строк считается в экранных пикселях — с учётом масштаба таблицы,
-        иначе при масштабе меньше 100% отрисованных строк меньше, чем видно, и низ пустой*/
-      var rowHz = ROW_H * (tableWrapper._pinchZoom || parseFloat(table.style.zoom) || 1);
       var sc = tableWrapper.scrollTop;
       var vh = tableWrapper.clientHeight;
-      var first = Math.max(0, Math.floor(sc / rowHz) - BUFFER);
-      var count = Math.ceil(vh / rowHz) + BUFFER * 2;
+      /*FIX(pinch6): окно строк считается в масштабированных пикселях (строка = ROW_H * zoom):
+        при масштабе <100% иначе рисуется мало строк — внизу остаётся белая зона,
+        при >100% рисуются лишние строки и щипок тормозит*/
+      var RH = ROW_H * tblVsZoom(table);
+      var first = Math.max(0, Math.floor(sc / RH) - BUFFER);
+      var count = Math.ceil(vh / RH) + BUFFER * 2;
       var last = Math.min(order.length, first + count);
-      if (vsLastWin && vsLastWin.f === first && vsLastWin.l === last) return;
+      /*FIX(pinch8): если прокрутка ушла за конец данных (порядок строк изменился без полной
+        перерисовки), окно сдвигается к концу — внизу остаются видимые строки, а не белое поле*/
+      if (first >= order.length && order.length > 0) { first = Math.max(0, order.length - Math.max(1, count - BUFFER * 2)); last = order.length; }
+      /*FIX(pinch8): помимо равенства окна проверяем маркер на tbody: если тело пересобрал кто-то
+        ещё или перерисовка оборвалась без пометки, окно пересобираем заново — иначе ранний выход
+        оставляет пустое или частичное тело (симптом: часть строк видна, дальше белое)*/
+      if (vsLastWin && vsLastWin.f === first && vsLastWin.l === last && tbody.getAttribute('data-vs-win') === first + ':' + last) return;
       vsLastWin = { f: first, l: last };
       var actInfo = null;
       if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('cell-input')) {
@@ -3868,7 +3872,7 @@ function renderTableNoteEditor() {
       tbody.innerHTML = '';
       var frag = document.createDocumentFragment();
       if (first > 0) {
-        var sp = document.createElement('tr'); sp.className = 'vs-spacer-row'; sp.style.height = (first * ROW_H) + 'px';
+        var sp = document.createElement('tr'); sp.className = 'vs-spacer-row'; sp.style.height = (first * ROW_H) + 'px'; /*FIX(pinch8): распорка лежит внутри zoom-таблицы — браузер масштабирует её сам. Умножение на RH (=ROW_H*zoom) давало двойное масштабирование: при zoom<100% распорка становилась короче окна, содержимое съезжало вверх и ниже строк оставалась белая зона*/
         var spd = document.createElement('td'); spd.colSpan = n.columns.length + 1; spd.style.padding = '0'; sp.appendChild(spd); frag.appendChild(sp);
       }
       for (var vi = first; vi < last; vi++) {
@@ -3912,29 +3916,29 @@ function renderTableNoteEditor() {
         frag.appendChild(tr);
       }
       if (last < order.length) {
-        var sp2 = document.createElement('tr'); sp2.className = 'vs-spacer-row'; sp2.style.height = ((order.length - last) * ROW_H) + 'px';
+        var sp2 = document.createElement('tr'); sp2.className = 'vs-spacer-row'; sp2.style.height = ((order.length - last) * ROW_H) + 'px'; /*FIX(pinch8): без zoom — см. пояснение у первой распорки*/
         var spd2 = document.createElement('td'); spd2.colSpan = n.columns.length + 1; spd2.style.padding = '0'; sp2.appendChild(spd2); frag.appendChild(sp2);
       }
       tbody.appendChild(frag);
+      tbody.setAttribute('data-vs-win', first + ':' + last);
       tblApplyColW(table, colW);
       if (actInfo) {
         var ai = tbody.querySelector('input.cell-input[data-vs-r="' + actInfo.r + '"][data-vs-c="' + actInfo.c + '"]');
         if (ai) {
-          /*FIX(pinch3): фокус возвращаем по факту, что он был до перерисовки. Раньше проверка
-            шла уже после очистки tbody — input был отсоединён, activeElement обнулялся,
-            и фокус каждый раз терялся: ячейки не редактировались, клавиатура закрывалась*/
-          /*FIX(pinch4): focus() сам прокручивает обёртку к ячейке, а обработчик focusin
-            ещё и дёргает автопрокрутку к фокусу через 120 и 460 мс — отсюда «возврат к
-            ячейке» и рывки при прокрутке с выделенной ячейкой. Запоминаем позицию прокрутки,
-            после focus() возвращаем её на место и на короткое время глушим автопрокрутку:
-            таблица остаётся там, куда довёл палец, а ввод продолжается*/
-          var stZ = tableWrapper.scrollTop, slZ = tableWrapper.scrollLeft;
+          /*FIX(pinch6): фокус восстанавливаем всегда, если ячейка была сфокусирована до перерисовки.
+            Прежняя проверка wasFocused шла уже после очистки tbody — активным элементом был body,
+            и фокус терялся при каждой перерисовке. focus({preventScroll:true}) не даёт браузеру
+            прокрутить обёртку к ячейке (это было причиной «возврата» к ячейке и залипания на
+            границе), позиция прокрутки дополнительно восстанавливается, а автопрокрутка к фокусу
+            подавляется на 700 мс — таблица остаётся там, куда довёл палец*/
           ai.value = actInfo.v;
-          window.__vsNoScrollEl = ai; window.__vsNoScrollAt = Date.now();
-          ai.focus({ preventScroll: true }); /*FIX(pinch5): браузер не должен сам прокручивать к ячейке — позицию удерживаем вручную (на старых браузерах без options fallback к ручному возврату ниже)*/
+          var stZ = tableWrapper.scrollTop, slZ = tableWrapper.scrollLeft, wyZ = window.scrollY;
+          tblVsHold(ai, 700);
+          try { ai.focus({ preventScroll: true }); } catch (feP) { ai.focus(); }
           try { ai.setSelectionRange(actInfo.s, actInfo.e); } catch (fe) {}
           if (tableWrapper.scrollTop !== stZ) tableWrapper.scrollTop = stZ;
           if (tableWrapper.scrollLeft !== slZ) tableWrapper.scrollLeft = slZ;
+          if (window.scrollY !== wyZ) window.scrollTo(0, wyZ);
         }
       }
     }
@@ -3946,7 +3950,7 @@ function renderTableNoteEditor() {
       clientHeight) сразу становится реальной, затем считаем окно, а распорка заменяется
       настоящими строками внутри renderVsRows. */
     var preSp = document.createElement('tr'); preSp.className = 'vs-spacer-row';
-    preSp.style.height = (order.length * ROW_H) + 'px';
+    preSp.style.height = Math.round(order.length * ROW_H) + 'px'; /*FIX(pinch8): высота без zoom — распорка внутри zoom-таблицы, браузер масштабирует сам (двойное умножение из pinch6 давало белую зону)*/
     var preTd = document.createElement('td'); preTd.colSpan = n.columns.length + 1; preTd.style.padding = '0';
     preSp.appendChild(preTd); tbody.appendChild(preSp);
     if (prevScrollTop !== null && tableWrapper.scrollHeight > prevScrollTop) tableWrapper.scrollTop = prevScrollTop;
@@ -3954,11 +3958,17 @@ function renderTableNoteEditor() {
     requestAnimationFrame(function() { if (tableWrapper.isConnected) renderVsRows(); });
     var scrollRAF = null;
     tableWrapper.addEventListener('scroll', function() {
+      /*FIX(pinch6): прокрутка пальцем/колесом — на время жеста глушим автопрокрутку к фокусу*/
+      if (isTblCellInput(document.activeElement)) tblVsHold(document.activeElement, 420);
       if (scrollRAF) return;
       scrollRAF = requestAnimationFrame(function() { scrollRAF = null; renderVsRows(); });
     });
-    /*FIX(pinch2): даём механизму масштаба перерисовывать окно строк при щипке*/
-    tableWrapper._vsRerender = renderVsRows;
+    /*FIX(pinch6): окно строк пересчитывается при изменении масштаба щипком (троттлинг в tblPinchSet)*/
+    var zoomRAF = null;
+    tableWrapper.addEventListener('tblzoom', function() {
+      if (zoomRAF) return;
+      zoomRAF = requestAnimationFrame(function() { zoomRAF = null; renderVsRows(); });
+    });
   } else {
     var frag = document.createDocumentFragment();
     order.forEach(function(ri) {
@@ -4172,10 +4182,12 @@ function tblScrollToNewRow(n, rowRef) {
     var ord = tblComputeOrder(n, tblGetFilterState(n)), di = -1;
     for (var i = 0; i < ord.length; i++) { if (n.rows[ord[i]] === rowRef) { di = i; break; } }
     if (di < 0) return;
-    /*FIX(pinch2): высота строки на экране = 36px * масштаб*/
-    var zR = w._pinchZoom || 1, rowH = 36 * zR;
-    var vh = w.clientHeight || 400, target = di * rowH;
-    if (target < w.scrollTop + rowH || target > w.scrollTop + vh - rowH * 1.6) w.scrollTop = Math.max(0, target - vh / 2);
+    var vh = w.clientHeight || 400;
+    /*FIX(pinch6): прокрутка к новой строке с учётом масштаба таблицы*/
+    var zzT = w.querySelector('table');
+    var zz36 = (zzT && zzT.style.zoom) ? parseFloat(zzT.style.zoom) : 1;
+    var target = di * 36 * zz36;
+    if (target < w.scrollTop + 36 * zz36 || target > w.scrollTop + vh - 60 * zz36) w.scrollTop = Math.max(0, target - vh / 2);
   } catch (eS) {}
 }
 function tblRowMenuOpen(anchor, ri, n) {
@@ -7001,19 +7013,22 @@ function renderSqlResult(columns, rows) {
 
     var vsSqlWin = null;
     function renderVsSqlRows() {
-      /*FIX(pinch2): окно строк с учётом масштаба результата*/
-      var rowHz = ROW_H * (wrapper._pinchZoom || parseFloat(table.style.zoom) || 1);
       var st = wrapper.scrollTop;
       var vh = wrapper.clientHeight;
-      var first = Math.max(0, Math.floor(st / rowHz) - BUFFER);
-      var count = Math.ceil(vh / rowHz) + BUFFER * 2;
+      /*FIX(pinch6): окно строк с учётом масштаба*/
+      var RH = ROW_H * tblVsZoom(table);
+      var first = Math.max(0, Math.floor(st / RH) - BUFFER);
+      var count = Math.ceil(vh / RH) + BUFFER * 2;
       var last = Math.min(rows.length, first + count);
-      if (vsSqlWin && vsSqlWin.f === first && vsSqlWin.l === last) return;
+      /*FIX(pinch8): окно за концом данных сдвигаем к концу — низ не должен быть белым*/
+      if (first >= rows.length && rows.length > 0) { first = Math.max(0, rows.length - Math.max(1, count - BUFFER * 2)); last = rows.length; }
+      /*FIX(pinch8): тот же маркер-защита от рассинхрона окна и тела, что в таблицах заметок*/
+      if (vsSqlWin && vsSqlWin.f === first && vsSqlWin.l === last && tbody.getAttribute('data-vs-win') === first + ':' + last) return;
       vsSqlWin = { f: first, l: last };
       tbody.innerHTML = '';
       var frag = document.createDocumentFragment();
       if (first > 0) {
-        var sp = document.createElement('tr'); sp.className = 'vs-spacer-row'; sp.style.height = (first * ROW_H) + 'px';
+        var sp = document.createElement('tr'); sp.className = 'vs-spacer-row'; sp.style.height = (first * ROW_H) + 'px'; /*FIX(pinch8): распорка лежит внутри zoom-таблицы — браузер масштабирует её сам. Умножение на RH (=ROW_H*zoom) давало двойное масштабирование: при zoom<100% распорка становилась короче окна, содержимое съезжало вверх и ниже строк оставалась белая зона*/
         var spd = document.createElement('td'); spd.colSpan = columns.length; spd.style.padding = '0'; sp.appendChild(spd); frag.appendChild(sp);
       }
       for (var ri = first; ri < last; ri++) {
@@ -7023,17 +7038,18 @@ function renderSqlResult(columns, rows) {
         frag.appendChild(trr);
       }
       if (last < rows.length) {
-        var sp2 = document.createElement('tr'); sp2.className = 'vs-spacer-row'; sp2.style.height = ((rows.length - last) * ROW_H) + 'px';
+        var sp2 = document.createElement('tr'); sp2.className = 'vs-spacer-row'; sp2.style.height = ((rows.length - last) * ROW_H) + 'px'; /*FIX(pinch8): без zoom — см. пояснение у первой распорки*/
         var spd2 = document.createElement('td'); spd2.colSpan = columns.length; spd2.style.padding = '0'; sp2.appendChild(spd2); frag.appendChild(sp2);
       }
       tbody.appendChild(frag);
+      tbody.setAttribute('data-vs-win', first + ':' + last);
     }
     table.appendChild(tbody); wrapper.appendChild(table);  /*FIX(pinch1): вернуть сохранённый масштаб результата*/
   try { var _sqlZ = parseFloat(localStorage.getItem('sg_sql_zoom')); if (_sqlZ > 0 && _sqlZ !== 1) table.style.zoom = _sqlZ; } catch (eZ) {}
  resultArea.appendChild(wrapper);
     /*FIX(aifix32): то же для результатов SQL — распорка полной высоты до первого расчёта окна. */
     var preSpS = document.createElement('tr'); preSpS.className = 'vs-spacer-row';
-    preSpS.style.height = (rows.length * ROW_H) + 'px';
+    preSpS.style.height = Math.round(rows.length * ROW_H) + 'px'; /*FIX(pinch8): высота без zoom — распорка внутри zoom-таблицы, браузер масштабирует сам*/
     var preTdS = document.createElement('td'); preTdS.colSpan = columns.length; preTdS.style.padding = '0';
     preSpS.appendChild(preTdS); tbody.appendChild(preSpS);
     renderVsSqlRows();
@@ -7043,8 +7059,12 @@ function renderSqlResult(columns, rows) {
       if (scrollRAF) return;
       scrollRAF = requestAnimationFrame(function() { scrollRAF = null; renderVsSqlRows(); });
     });
-    /*FIX(pinch2): хук перерисовки окна строк при изменении масштаба*/
-    wrapper._vsRerender = renderVsSqlRows;
+    /*FIX(pinch6): окно строк SQL-результата пересчитывается при изменении масштаба*/
+    var zoomRAFS = null;
+    wrapper.addEventListener('tblzoom', function() {
+      if (zoomRAFS) return;
+      zoomRAFS = requestAnimationFrame(function() { zoomRAFS = null; renderVsSqlRows(); });
+    });
   } else {
     var frag = document.createDocumentFragment();
     rows.forEach(function(row) {
@@ -17111,6 +17131,12 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   Табличные заметки: масштаб сохраняется в заметке (n.zoom) и восстанавливается при перерисовке.
   SQL-результаты: масштаб хранится в localStorage (sg_sql_zoom) до следующего запроса.
   Диапазон: 40–300%. Один палец — обычная прокрутка, как раньше.*/
+/*FIX(pinch6): подавление автопрокрутки к сфокусированной ячейке на время прокрутки/щипка*/
+function isTblCellInput(t) { return !!(t && t.classList && t.classList.contains('cell-input')); }
+function tblVsHold(el, ms) { window.__efvHoldEl = el || document.activeElement; window.__efvHoldUntil = Date.now() + (ms || 420); }
+function tblVsHoldActive() { return !!(window.__efvHoldUntil && Date.now() < window.__efvHoldUntil); }
+/*FIX(pinch6): текущий масштаб таблицы для расчёта окна виртуального скролла и прокрутки*/
+function tblVsZoom(tbl) { try { var z = tbl && tbl.style && tbl.style.zoom ? parseFloat(tbl.style.zoom) : 0; return (z > 0 && isFinite(z)) ? z : 1; } catch (eZz) { return 1; } }
 var TBL_ZOOM_MIN = 0.4, TBL_ZOOM_MAX = 3;
 function tblPinchDist(e) {
   var dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -17128,27 +17154,21 @@ function tblPinchCur(wrap) {
 }
 function tblPinchSet(wrap, z, final) {
   z = Math.max(TBL_ZOOM_MIN, Math.min(TBL_ZOOM_MAX, z));
-  /*FIX(pinch6): квантование шага до 0,5% — микросдвиги пальцев не запускают тяжёлые перерасчёты;
-    список таблиц кэшируется на время жеста (querySelectorAll был на каждый тик — тормозил щипок);
-    пересборка строк виртуального скролла троттлится до одного раза в 140 мс, финальная — на отпускании*/
+  /*FIX(pinch6): квантование шага 0,5% — отбрасываем микросдвиги пальцев, иначе каждый
+    кадр жеста запускает перерасчёт макета таблицы, и масштабирование тормозит*/
   z = Math.round(z * 200) / 200;
-  var changed = wrap._pinchZoom !== z;
+  if (!final && wrap._pinchZoom !== undefined && Math.abs(z - wrap._pinchZoom) < 0.005) { tblPinchBadge(wrap, z); return; }
   wrap._pinchZoom = z;
-  if (changed || final) {
-    if (!wrap._pinchTables) wrap._pinchTables = Array.prototype.slice.call(wrap.querySelectorAll('table'));
-    wrap._pinchTables.forEach(function(t) { t.style.zoom = z; });
-  }
-  if (wrap._vsRerender && (changed || final)) {
-    if (final) {
-      wrap._pinchTables = null;
-      if (wrap._vsSlowT) { clearTimeout(wrap._vsSlowT); wrap._vsSlowT = null; }
-      requestAnimationFrame(function() { try { wrap._vsRerender(); } catch (eR2) {} });
-    } else if (!wrap._vsSlowT) {
-      wrap._vsSlowT = setTimeout(function() { wrap._vsSlowT = null; try { wrap._vsRerender(); } catch (eR3) {} }, 140);
-    }
-  }
+  /*FIX(pinch6): список таблиц кэшируется на время жеста — querySelectorAll на каждый кадр давал тормоза*/
+  if (!wrap._pinchTables) wrap._pinchTables = Array.prototype.slice.call(wrap.querySelectorAll('table'));
+  for (var ti = 0; ti < wrap._pinchTables.length; ti++) wrap._pinchTables[ti].style.zoom = z;
   tblPinchBadge(wrap, z);
+  /*FIX(pinch6): окно виртуального скролла во время щипка пересчитываем не чаще раза в 140 мс,
+    окончательно — при отпускании пальцев: раньше строки перестраивались на каждом кадре*/
   if (final) {
+    if (wrap._pinchRaf) { clearTimeout(wrap._pinchRaf); wrap._pinchRaf = null; }
+    wrap._pinchTables = null;
+    if (wrap.isConnected) wrap.dispatchEvent(new CustomEvent('tblzoom'));
     try {
       if (wrap.classList.contains('table-note-wrapper') && typeof currentNote !== 'undefined' && currentNote && currentNote.isTableNote) {
         currentNote.zoom = z; currentNote.updated = Date.now(); if (typeof dbPut === 'function') dbPut(currentNote);
@@ -17156,9 +17176,13 @@ function tblPinchSet(wrap, z, final) {
         localStorage.setItem('sg_sql_zoom', String(z));
       }
     } catch (eP) {}
+  } else if (!wrap._pinchRaf) {
+    wrap._pinchRaf = setTimeout(function() {
+      wrap._pinchRaf = null;
+      if (wrap.isConnected) wrap.dispatchEvent(new CustomEvent('tblzoom'));
+    }, 140);
   }
 }
-
 function tblPinchBadge(wrap, z) {
   var b = wrap._zoomBadge;
   if (!b) {
@@ -17178,20 +17202,12 @@ function tblPinchInit() {
     var host = document.querySelector(sel);
     if (!host || host._pinchInit) return;
     host._pinchInit = true;
-    /*FIX(pinch6): помечаем пользовательскую прокрутку таблиц — во время неё и 400 мс после
-      автопрокрутка к сфокусированной ячейке не срабатывает (ensureFocusVisible), иначе при
-      открытой клавиатуре браузер тянет таблицу обратно к ячейке. Собственная прокрутка
-      ensureFocusVisible исключается по свежей метке __efvAt*/
-    host.addEventListener('scroll', function(e) {
-      if (window.__efvAt && Date.now() - window.__efvAt < 100) return;
-      var wEl = e.target && e.target.closest ? e.target.closest('.table-note-wrapper, .query-result-wrapper, .olap-table-wrap, .block-table .table-wrapper') : null;
-      if (wEl) window.__tblWrapScrollAt = Date.now();
-    }, { capture: true, passive: true });
     var st = { dist: 0, zoom: 1, wrap: null };
     host.addEventListener('touchstart', function(e) {
       if (e.touches.length !== 2) return;
       var wrap = tblPinchWrap(e.target);
       if (!wrap) return;
+      wrap._pinchTables = null; /*FIX(pinch6): кэш таблиц на жест собираем заново — после полной перерисовки ссылки устаревают*/
       st.wrap = wrap; st.dist = tblPinchDist(e); st.zoom = tblPinchCur(wrap);
     }, { passive: true });
     host.addEventListener('touchmove', function(e) {
