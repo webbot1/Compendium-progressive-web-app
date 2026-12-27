@@ -49,6 +49,7 @@
   --accent-bg: rgba(0, 122, 255, 0.1);
   --accent-text: #0040bb;
   --olap-solid: #eff1f4;
+  --pin-cell: rgba(255, 255, 255, 0.5);
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -78,6 +79,7 @@
   --accent-bg: rgba(10, 132, 255, 0.15);
   --accent-text: #5ac8fa;
   --olap-solid: #25252b;
+  --pin-cell: rgba(24, 24, 28, 0.55);
 }
 
 /* тёмная тема: нативные выпадающие списки */
@@ -238,12 +240,13 @@ a { text-decoration: none; color: var(--accent); }
   целиком, даже когда меню выше экрана. margin-top:auto прижимает блок к низу при свободном
   месте, sticky удерживает его в кадре при прокрутке, safe-area отступ — для системной
   панели Android в полноэкранных режимах*/
-#sidebar-bottom { display: flex; flex-direction: column; flex-shrink: 0; position: sticky; bottom: 0; z-index: 3; margin-top: auto; background: var(--mac-sidebar); border-top: 1px solid var(--border-light); padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px)); }
+/*FIX(sqlmodal2): фон нижнего блока прозрачный — полупрозрачная заливка сайдбара не накладывается второй раз, цвет совпадает со всем сайдбаром во всех темах*/
+#sidebar-bottom { display: flex; flex-direction: column; flex-shrink: 0; position: sticky; bottom: 0; z-index: 3; margin-top: auto; background: transparent; border-top: 1px solid var(--border-light); padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px)); }
 #new-note-btn, #new-table-btn {
   margin: 4px 8px; padding: 8px;
   border: 1px dashed var(--border); border-radius: var(--radius-sm);
   color: var(--text-secondary); font-size: 13px; text-align: center; flex-shrink: 0;
-  transition: all 0.15s;
+  transition: all 0.15s; background: transparent;
 }
 #new-note-btn:hover, #new-table-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-lighter); border-style: solid; }
 
@@ -435,12 +438,12 @@ a { text-decoration: none; color: var(--accent); }
 .freeze-wrap input { accent-color: var(--accent); cursor: pointer; margin: 0; vertical-align: middle; }
 /*FIX(kbpin1): закрепление строки заголовков (вертикальная прокрутка внутри обёртки) */
 .table-note-wrapper.pin-row { overflow-y: auto; max-height: calc(var(--app-height) - 280px); }
-.table-note-wrapper.pin-row .table-note-editor thead th { position: sticky; top: 0; z-index: 2; background: var(--mac-panel-solid, var(--gray-light)); }
+.table-note-wrapper.pin-row .table-note-editor thead th { position: sticky; top: 0; z-index: 2; background: var(--pin-cell); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
 /*FIX(kbpin1): закрепление первого столбца (номер строки + первый столбец данных) */
 .table-note-wrapper.pin-col .table-note-editor th:first-child,
-.table-note-wrapper.pin-col .table-note-editor td:first-child { position: sticky; left: 0; z-index: 1; background: var(--mac-panel-solid, #fff); box-shadow: inset -1px 0 0 var(--border); }
+.table-note-wrapper.pin-col .table-note-editor td:first-child { position: sticky; left: 0; z-index: 1; background: var(--pin-cell); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: inset -1px 0 0 var(--border); }
 .table-note-wrapper.pin-col .table-note-editor th:nth-child(2),
-.table-note-wrapper.pin-col .table-note-editor td:nth-child(2) { position: sticky; left: 44px; z-index: 1; background: var(--mac-panel-solid, #fff); box-shadow: inset -1px 0 0 var(--border); }
+.table-note-wrapper.pin-col .table-note-editor td:nth-child(2) { position: sticky; left: 44px; z-index: 1; background: var(--pin-cell); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: inset -1px 0 0 var(--border); }
 .table-note-wrapper.pin-col .table-note-editor thead th:first-child,
 .table-note-wrapper.pin-col .table-note-editor thead th:nth-child(2) { z-index: 3; }
 /*FIX(kbpin1): распорки виртуального скролла не закрепляем */
@@ -651,6 +654,31 @@ a { text-decoration: none; color: var(--accent); }
 }
 #sql-input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-light); }
 #sql-result-area { margin-top: 8px; height: auto; max-height: 50vh; overflow: auto; }
+/*FIX(sqlmodal5): отступ панели кнопок в CSS, а не инлайном — иначе мобильная
+  подстройка с безопасным отступом Android его не перекрывает*/
+#sql-actions-bar { padding: 16px; }
+/*FIX(sqlmodal4): на узких экранах панели SQL строятся в колонку — список таблиц занимает
+  всё свободное место и прокручивается, панель кнопок «Ввод запроса»/«Результат» сжата
+  до высоты кнопок и прижата к низу экрана. Клавиатура сжимает видимую область
+  (interactive-widget=resizes-content), панель кнопок остаётся над ней и не перекрывает
+  выбор таблиц; безопасный отступ — для системной панели Android*/
+@media (max-width: 768px) {
+  html #sql-layout { flex-direction: column; gap: 0; }
+  html #sql-tables-panel { width: 100%; flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; border-bottom: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
+  html #sql-editor-area { flex: 0 0 auto; min-height: 0; width: 100%; height: auto; }
+  html #sql-actions-bar { padding: 8px 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  html #sql-actions-bar button { padding: 8px 12px; min-height: 40px; }
+  html #sql-view-hint { width: 100%; margin-left: 0; }
+}
+/*FIX(sqlmodal1): SQL — ввод запроса и результат в модальных окнах*/
+#sql-input-modal .sql-modal-box, #sql-result-modal .sql-modal-box { display: flex; flex-direction: column; width: 92%; max-width: 900px; padding: 0; overflow: hidden; background: var(--modal-bg); border-radius: var(--radius); }
+.sql-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.sql-modal-head b { font-size: 15px; color: var(--text-main); }
+.sql-modal-x { background: none; border: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+.sql-modal-x:hover { color: var(--text-main); }
+.sql-modal-body { padding: 14px 16px; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#sql-input-modal #sql-input { flex: 1; min-height: 220px; height: auto; resize: vertical; margin: 0; }
+#sql-result-modal #sql-result-area { flex: 1; min-height: 0; height: auto; max-height: none; margin-top: 0; padding: 0; }
 
 /* Block code dark theme fix */
 .block-code .block-text { background: var(--bg-secondary); }
@@ -790,6 +818,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
   --bg-sidebar: #f5f5f7;
   --modal-bg: #ffffff;
   --olap-solid: #eff1f4;
+  --pin-cell: #ffffff;
 }
 [data-mode="yosemite"][data-theme="dark"] {
   --mac-bg: #000000;
@@ -801,6 +830,7 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
   --bg-sidebar: #0c0c0e;
   --modal-bg: #111114;
   --olap-solid: #16161a;
+  --pin-cell: #111114;
 }
 [data-mode="yosemite"] *, [data-mode="yosemite"] *::before, [data-mode="yosemite"] *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 [data-mode="yosemite"] .dash-overlay { background: rgba(255,255,255,0.97); --dash-ovl: rgba(255,255,255,0.97); }
@@ -1243,23 +1273,13 @@ try { applyDeviceMode(); } catch(e) {}
       <div id="sql-tables-list"></div>
     </div>
 
-    <!-- Редактор и результат -->
+    <!-- FIX(sqlmodal1): ввод запроса и результат — в модальных окнах, на вкладке только кнопки -->
     <div id="sql-editor-area">
-      <textarea id="sql-input" placeholder="SELECT * FROM ..."></textarea>
-      <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; align-items:center;">
-        <button id="btn-run-sql" class="btn-primary">▶ Выполнить</button>
-        <button id="btn-sql-example" class="btn-secondary">🔗 JOIN пример</button>
-        <button id="btn-chain-example" class="btn-secondary">⛓ Цепочка пример</button>
-        <button id="btn-save-query" class="btn-secondary">💾 Запрос</button>
-        <select id="saved-queries" style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;max-width:200px;">
-          <option value="">— Сохранённые —</option>
-        </select>
-        <button id="btn-delete-query" class="btn-secondary" style="display:none;padding:6px 10px;">🗑</button>
-        <button id="btn-save-sql-table" class="btn-secondary" style="display:none;">💾 Как таблицу</button>
-        <button id="btn-save-sql-note" class="btn-secondary" style="display:none;">📝 Как заметку</button>
-        <span id="sql-info" style="font-size:12px;color:var(--text-secondary);margin-left:auto;"></span>
+      <div id="sql-actions-bar" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button id="btn-sql-input-open" class="btn-primary">✏️ Ввод запроса</button>
+        <button id="btn-sql-result-open" class="btn-secondary" style="display:none;">Результат</button>
+        <span id="sql-view-hint" style="font-size:12px;color:var(--text-secondary);margin-left:auto;">Выберите таблицу слева или нажмите «Ввод запроса»</span>
       </div>
-      <div id="sql-result-area" style="margin-top:12px;"></div>
     </div>
   </div>
 </div>
@@ -1330,6 +1350,40 @@ try { applyDeviceMode(); } catch(e) {}
     <div style="display:flex;gap:12px;">
       <button id="save-tpl-cancel" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);background:var(--mac-panel);font-weight:500;">Отмена</button>
       <button id="save-tpl-confirm" style="flex:1;padding:10px;background:var(--accent);color:white;border-radius:var(--radius-sm);font-weight:500;">Сохранить</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="sql-input-modal">
+  <div class="sql-modal-box">
+    <div class="sql-modal-head"><b>Ввод SQL-запроса</b><button type="button" id="sql-input-close" class="sql-modal-x" title="Закрыть">✕</button></div>
+    <div class="sql-modal-body sql-modal-body-input">
+      <textarea id="sql-input" placeholder="SELECT * FROM ..."></textarea>
+      <div class="sql-actions" style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+        <button id="btn-run-sql" class="btn-primary">▶ Выполнить</button>
+        <button id="btn-sql-example" class="btn-secondary">🔗 JOIN пример</button>
+        <button id="btn-chain-example" class="btn-secondary">⛓ Цепочка пример</button>
+        <button id="btn-save-query" class="btn-secondary">💾 Запрос</button>
+        <select id="saved-queries" style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;max-width:200px;">
+          <option value="">— Сохранённые —</option>
+        </select>
+        <button id="btn-delete-query" class="btn-secondary" style="display:none;padding:6px 10px;">🗑</button>
+        <div id="sql-error-msg" style="display:none;width:100%;color:var(--danger);font-size:12px;white-space:pre-wrap;"></div>
+        <div id="sql-run-status" style="display:none;width:100%;font-size:12px;color:var(--text-secondary);white-space:pre-wrap;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="sql-result-modal">
+  <div class="sql-modal-box">
+    <div class="sql-modal-head"><b>Результат SQL-запроса</b><button type="button" id="sql-result-close" class="sql-modal-x" title="Закрыть">✕</button></div>
+    <div class="sql-modal-body sql-modal-body-result">
+      <div class="sql-actions" style="display:flex; gap:6px; margin:0 0 6px; flex-wrap:wrap; align-items:center; flex-shrink:0;">
+        <button id="btn-save-sql-table" class="btn-secondary" style="display:none;">💾 Как таблицу</button>
+        <button id="btn-save-sql-note" class="btn-secondary" style="display:none;">📝 Как заметку</button>
+        <button id="btn-sql-back" class="btn-secondary" title="Вернуться к вводу запроса">✏️ Запрос</button>
+        <span id="sql-info" style="font-size:12px;color:var(--text-secondary);margin-left:auto;"></span>
+      </div>
+      <div id="sql-result-area" style="margin-top:0;"></div>
     </div>
   </div>
 </div>
@@ -4593,6 +4647,8 @@ function switchView(view) {
   if (view === 'triz') renderTrizView();
   if (view === 'cad') CADshow();
   if (view === 'planner' && window.renderPlanner) window.renderPlanner();
+  /*FIX(sqlmodal1): при уходе со вкладки SQL модальные окна закрываются*/
+  if (view !== 'sql') { closeSqlInputModal(); closeSqlResultModal(); }
 }
 
 // ===================== Kanban =====================
@@ -5116,6 +5172,77 @@ async function loadSqlJs() {
   });
 }
 
+/*FIX(sqlmodal1): модальные окна ввода запроса и результата SQL*/
+function openSqlInputModal() {
+  var m = document.getElementById('sql-input-modal');
+  if (m) m.classList.add('show');
+  var t = document.getElementById('sql-input');
+  if (t) setTimeout(function() { try { t.focus(); } catch (eF) {} }, 60);
+}
+function closeSqlInputModal() { var m = document.getElementById('sql-input-modal'); if (m) m.classList.remove('show'); }
+function closeSqlResultModal() { var m = document.getElementById('sql-result-modal'); if (m) m.classList.remove('show'); }
+function openSqlResultModal(skipRender) {
+  var m = document.getElementById('sql-result-modal');
+  if (!m) return;
+  if (!skipRender && lastSqlResult) { try { renderSqlResult(lastSqlResult.columns, lastSqlResult.rows); } catch (eR) {} }
+  m.classList.add('show');
+}
+/*FIX(sqlstatus1): строка статуса выполнения в окне ввода + расшифровка строки с ошибкой*/
+function sqlSetRunStatus(msg, color) {
+  var el = document.getElementById('sql-run-status');
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = msg;
+  el.style.color = color || 'var(--text-secondary)';
+  el.style.display = '';
+}
+function sqlReEnableRunBtn() {
+  var btnRun = document.getElementById('btn-run-sql');
+  if (btnRun) btnRun.disabled = false;
+}
+function sqlEscapeRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+/*FIX(sqlstatus1): пытаемся найти в SQL строку с упоминанием проблемного токена и показать её номер*/
+function sqlErrorWithLine(sqlText, msg) {
+  var outMsg = msg || 'неизвестная ошибка';
+  try {
+    var token = null;
+    var m1 = outMsg.match(/no such (?:column|table|function): (.+)/i);
+    if (m1) token = m1[1].trim().replace(/[\"'`]+/g, '');
+    if (!token) { var m2 = outMsg.match(/ambiguous column name: (.+)/i); if (m2) token = m2[1].trim().replace(/[\"'`]+/g, ''); }
+    if (!token) { var m3 = outMsg.match(/near "([^"]+)"/i); if (m3) token = m3[1]; }
+    if (!token) return outMsg;
+    var lines = String(sqlText || '').split(/\n/);
+    var re = new RegExp(sqlEscapeRe(token), 'i');
+    for (var i = 0; i < lines.length; i++) {
+      if (re.test(lines[i])) {
+        var frag = lines[i].trim().slice(0, 120);
+        return outMsg + '\nВозможно, строка ' + (i + 1) + ': ' + frag;
+      }
+    }
+  } catch (eL) {}
+  return outMsg;
+}
+/*FIX(sqlmodal1): после успешного запроса — показать кнопку «Результат» и открыть окно результата*/
+function sqlShowResultAfterRun() {
+  var err = document.getElementById('sql-error-msg');
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+  var btnR = document.getElementById('btn-sql-result-open');
+  if (btnR) btnR.style.display = '';
+  sqlReEnableRunBtn();
+  var info = document.getElementById('sql-info');
+  sqlSetRunStatus(info && info.textContent ? '✅ ' + info.textContent : '✅ Выполнено', 'var(--success)');
+  closeSqlInputModal();
+  openSqlResultModal(false);
+}
+function sqlShowErrorInModal(msg) {
+  var err = document.getElementById('sql-error-msg');
+  if (err) { err.textContent = 'Ошибка: ' + msg; err.style.display = ''; }
+  var btnR = document.getElementById('btn-sql-result-open');
+  if (btnR) btnR.style.display = 'none';
+  sqlReEnableRunBtn();
+  sqlSetRunStatus('', null);
+}
+
 async function initSqlView() {
   var tablesList = document.getElementById('sql-tables-list');
   var resultArea = document.getElementById('sql-result-area');
@@ -5134,14 +5261,25 @@ async function initSqlView() {
         if (input.value.trim() === '') input.value = 'SELECT * FROM ' + tableName;
         else input.value += ' ' + tableName;
         input.focus();
+        openSqlInputModal();
       };
       tablesList.appendChild(card);
     });
   }
-  resultArea.innerHTML = '<p style="color:var(--text-secondary);font-size:14px;">Введите SQL-запрос и нажмите «▶ Выполнить»</p>';
-  document.getElementById('btn-save-sql-table').style.display = 'none';
-  document.getElementById('btn-save-sql-note').style.display = 'none';
-  document.getElementById('sql-info').textContent = '';
+  /*FIX(sqlmodal1): окно результата не сбрасывается при повторном входе на вкладку*/
+  if (lastSqlResult) {
+    try { renderSqlResult(lastSqlResult.columns, lastSqlResult.rows); } catch (eRr) {}
+    document.getElementById('btn-sql-result-open').style.display = '';
+    document.getElementById('btn-save-sql-table').style.display = '';
+    document.getElementById('btn-save-sql-note').style.display = '';
+    document.getElementById('sql-info').textContent = lastSqlResult.rows.length + ' строк, ' + lastSqlResult.columns.length + ' колонок';
+  } else {
+    resultArea.innerHTML = '<p style="color:var(--text-secondary);font-size:14px;">Введите SQL-запрос и нажмите «▶ Выполнить»</p>';
+    document.getElementById('btn-sql-result-open').style.display = 'none';
+    document.getElementById('btn-save-sql-table').style.display = 'none';
+    document.getElementById('btn-save-sql-note').style.display = 'none';
+    document.getElementById('sql-info').textContent = '';
+  }
   setupSqlTableSearch();
   refreshSavedQueriesDropdown();
   autoSaveSqlInput();
@@ -6901,6 +7039,11 @@ async function runSqlQuery() {
   if (!sql) return;
   logAction('выполнение SQL', sql.slice(0, 60));
   logSession('SQL', sql.slice(0, 60));
+  var err0 = document.getElementById('sql-error-msg');
+  if (err0) { err0.style.display = 'none'; err0.textContent = ''; }
+  sqlSetRunStatus('⏳ Выполнение...', 'var(--text-secondary)');
+  var btnRun0 = document.getElementById('btn-run-sql');
+  if (btnRun0) btnRun0.disabled = true;
   var resultArea = document.getElementById('sql-result-area');
   resultArea.innerHTML = '<p style="color:var(--text-secondary);">⏳ Выполнение... (' + (sqlWorkerBroken ? 'основной поток — интерфейс может подвисать' : 'фоновый поток') + ')</p>';
   var t0 = Date.now();
@@ -6930,6 +7073,7 @@ async function runSqlQuery() {
         document.getElementById('btn-save-sql-table').style.display = 'none';
         document.getElementById('btn-save-sql-note').style.display = 'none';
         document.getElementById('sql-info').textContent = 'выполнено за ' + (Date.now() - t0) + ' мс (локально)';
+        sqlShowResultAfterRun();
         lastSqlResult = null;
         return;
       }
@@ -6941,6 +7085,7 @@ async function runSqlQuery() {
       document.getElementById('btn-save-sql-table').style.display = 'none';
       document.getElementById('btn-save-sql-note').style.display = 'none';
       document.getElementById('sql-info').textContent = 'выполнено за ' + ((loaded.ms || 0) + (loaded.buildMs || 0)) + ' мс' + (sqlWorkerBroken ? ' (локально)' : ' (worker)');
+      sqlShowResultAfterRun();
       lastSqlResult = null;
       return;
     }
@@ -6956,10 +7101,13 @@ async function runSqlQuery() {
     document.getElementById('sql-info').textContent = rows.length + ' строк, ' + columns.length + ' колонок, ' + ((loaded.ms || 0) + (loaded.buildMs || 0)) + ' мс (' + (sqlWorkerBroken ? 'локально' : 'worker') + (loaded.rebuilt ? ', пересборка базы' : ', кэш') + ')';
     document.getElementById('btn-save-sql-table').style.display = '';
     document.getElementById('btn-save-sql-note').style.display = '';
+    sqlShowResultAfterRun();
   } catch (e) {
-    resultArea.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(e.message) + '</p>';
+    var errMsg = sqlErrorWithLine(sql, e.message);
+    resultArea.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(errMsg) + '</p>';
     document.getElementById('btn-save-sql-table').style.display = 'none';
     document.getElementById('btn-save-sql-note').style.display = 'none';
+    sqlShowErrorInModal(errMsg);
     lastSqlResult = null;
   }
 }
@@ -7100,6 +7248,7 @@ async function saveSqlAsTable() {
     await dbPut(note);
     renderSidebar();
     modal.classList.remove('show');
+    closeSqlResultModal();
     openNote(note.id);
   };
 }
@@ -7126,6 +7275,7 @@ async function saveSqlAsNote() {
   logAction('создание', note.title || 'Без названия'); changeMarks[note.id] = Date.now();
   await dbPut(note);
   renderSidebar();
+  closeSqlResultModal();
   openNote(note.id);
 }
 
@@ -8357,6 +8507,26 @@ function setupEvents() {
   document.getElementById('btn-save-sql-table').onclick = saveSqlAsTable;
   document.getElementById('btn-save-sql-note').onclick = saveSqlAsNote;
   document.getElementById('sql-input').addEventListener('keydown', function(e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runSqlQuery(); } });
+  /*FIX(sqlmodal1): кнопки модальных окон SQL — открыть ввод, открыть результат, закрыть, вернуться к запросу*/
+  document.getElementById('btn-sql-input-open').onclick = openSqlInputModal;
+  document.getElementById('btn-sql-result-open').onclick = function() { openSqlResultModal(false); };
+  document.getElementById('sql-input-close').onclick = closeSqlInputModal;
+  document.getElementById('sql-result-close').onclick = closeSqlResultModal;
+  document.getElementById('btn-sql-back').onclick = function() { closeSqlResultModal(); openSqlInputModal(); };
+  (function() {
+    var ovIn = document.getElementById('sql-input-modal');
+    var ovRe = document.getElementById('sql-result-modal');
+    if (ovIn) ovIn.addEventListener('click', function(e) { if (e.target === ovIn) closeSqlInputModal(); });
+    if (ovRe) ovRe.addEventListener('click', function(e) { if (e.target === ovRe) closeSqlResultModal(); });
+  })();
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      var mIn = document.getElementById('sql-input-modal');
+      var mRe = document.getElementById('sql-result-modal');
+      if (mIn && mIn.classList.contains('show')) { closeSqlInputModal(); return; }
+      if (mRe && mRe.classList.contains('show')) closeSqlResultModal();
+    }
+  });
 
   setupGraphEvents();
 }
