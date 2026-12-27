@@ -13934,11 +13934,37 @@ function picker(){
   it.onclick=function(e){e.stopPropagation();localStorage.setItem('i18n:lang',x[0]);location.reload();};
   menu.appendChild(it);
  });
+ /*FIX(i18nbtn3): кнопка языков переехала в самый правый край верхней панели инструментов —
+   всегда видна целиком на любом экране. Меню открывается fixed под кнопкой: панель
+   инструментов на телефоне имеет overflow-x:auto и обрезала бы абсолютное меню,
+   а fixed-меню добавляется в body, вне области действия backdrop-filter панели*/
  b.appendChild(menu);
- b.onclick=function(e){e.stopPropagation();menu.style.display=menu.style.display==='none'?'block':'none';};
+ var inBar=false;
+ b.onclick=function(e){
+  e.stopPropagation();
+  var show=menu.style.display==='none';
+  if(show&&inBar){
+   var r=b.getBoundingClientRect();
+   menu.style.position='fixed';
+   menu.style.left='auto';menu.style.bottom='auto';
+   menu.style.top=Math.round(r.bottom+4)+'px';
+   menu.style.right=Math.max(4,Math.round(window.innerWidth-r.right))+'px';
+  }
+  menu.style.display=show?'block':'none';
+ };
  document.addEventListener('click',function(){menu.style.display='none';});
- var side=document.querySelector('#sidebar-bottom')||document.querySelector('#sidebar');
- (side||document.body).appendChild(b);
+ document.addEventListener('scroll',function(){menu.style.display='none';},true);
+ window.addEventListener('resize',function(){menu.style.display='none';});
+ var bar=document.querySelector('.main-toolbar');
+ if(bar){
+  inBar=true;
+  b.style.margin='0 0 0 auto';b.style.flexShrink='0';b.style.alignSelf='center';
+  bar.appendChild(b);
+  document.body.appendChild(menu);
+ }else{
+  var side=document.querySelector('#sidebar-bottom')||document.querySelector('#sidebar');
+  (side||document.body).appendChild(b);
+ }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){picker();start();});
 else{picker();start();}
