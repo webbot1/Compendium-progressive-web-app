@@ -299,9 +299,32 @@ a { text-decoration: none; color: var(--accent); }
   padding: 4px 0; width: 100%; margin-bottom: 8px; letter-spacing: -0.5px;
 }
 #note-title-input:focus { outline: none; border-bottom: 2px solid var(--accent); }
+/* FIX(kbfix5): строка шапки — всегда в одну строку, без переноса */
+/* FIX(kbfix6): при overflow-x:auto бейдж счётчика обрезался сверху — даём строке запас в padding-top */
 .note-tags-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  margin-top: -6px; padding-top: 6px;
   margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-light);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.note-tags-bar::-webkit-scrollbar { display: none; }
+#note-tags-btn, #note-due-btn, #status-select { flex-shrink: 0; }
+#note-tags-btn {
+  padding: 3px 10px; border: none; border-radius: var(--radius-sm);
+  font-size: 13px; background: var(--mac-panel); color: var(--text-main);
+  cursor: pointer; line-height: 1.4; position: relative;
+}
+#note-tags-btn:hover { box-shadow: 0 0 0 2px var(--accent-light); }
+#note-tags-btn.tags-active { background: var(--accent-light); color: var(--accent); }
+/* FIX(kbfix6): счётчик тегов — не обрезается, читается на любом фоне */
+#note-tags-btn.tags-active::after {
+  content: attr(data-count);
+  position: absolute; top: -5px; right: -5px;
+  background: var(--accent); color: #fff;
+  font-size: 10px; line-height: 1; padding: 3px 5px;
+  min-width: 16px; box-sizing: border-box; text-align: center;
+  border-radius: 10px; font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .note-tag {
   display: inline-flex; align-items: center; gap: 4px;
@@ -517,6 +540,39 @@ a { text-decoration: none; color: var(--accent); }
   #note-header { padding: 12px 16px 0; }
   #table-view { padding: 0 16px 16px; }
   .kanban-col { min-width: 200px; }
+}
+
+/*FIX(kbfix9): компактный масштаб теперь ПОСТОЯННЫЙ на мобильных экранах, а не только при открытой клавиатуре.
+  Раньше эти правила включались классом kb-open (ставился JS при подъёме клавиатуры), из-за чего масштаб «дёргался»
+  при открытии/закрытии клавиатуры и мог залипнуть. Теперь применяются всегда: интерфейс выглядит одинаково
+  и с клавиатурой, и без неё. Селекторы сохраняют префикс html — так они уверенно перекрывают базовые правила */
+@media (max-width: 768px) {
+  html .main-toolbar { padding: 3px 8px; gap: 2px; }
+  html #note-header { padding: 4px 12px 0; }
+  html #note-title-input { font-size: 18px; padding: 1px 0; margin-bottom: 3px; }
+  html .note-tags-bar { gap: 4px; margin-top: -7px; padding-top: 7px; margin-bottom: 6px; padding-bottom: 4px; }
+  html #tag-input { min-width: 70px; max-width: 110px; padding: 2px 8px; }
+  html #status-select { padding: 2px 6px; font-size: 11px; }
+  html #note-due, html #note-due-end { padding: 2px 6px !important; font-size: 12px !important; }
+  html #note-repeat { padding: 2px 6px !important; }
+  /* FIX(kbfix9): кнопки тегов и дат в компактном виде */
+  html #note-tags-btn, html #note-due-btn { padding: 2px 8px; font-size: 12px; }
+  html #note-tags-display .note-tag { padding: 2px 8px; }
+  /* FIX(kbfix9): тулбары всегда в одну строку — прокрутка вбок вместо переноса */
+  html .main-toolbar, html .table-note-toolbar {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  html .main-toolbar::-webkit-scrollbar, html .table-note-toolbar::-webkit-scrollbar { display: none; }
+  html .main-toolbar .toolbar-btn, html .table-note-toolbar .tbl-btn { flex-shrink: 0; }
+  html .tbl-btn { padding: 3px 8px; }
+  html #main-content { padding: 8px 12px 16px !important; }
+  html #table-view { padding: 0 12px 12px; }
+  html .block { padding: 2px 0; }
+  html .block-h1 .block-text { font-size: 20px; margin: 10px 0 6px; }
+  html .block-h2 .block-text { font-size: 17px; margin: 8px 0 4px; }
+  html #sql-panel { padding: 6px 10px; }
+  html #sql-input { height: 44px; min-height: 44px; }
+  html #table-note-toolbar { gap: 4px; margin-bottom: 4px; }
 }
 
 /* SQL Layout */
@@ -1066,29 +1122,61 @@ try { applyDeviceMode(); } catch(e) {}
     <div id="note-header" class="hidden">
       <input id="note-title-input" type="text" placeholder="Без названия">
       <div class="note-tags-bar">
-        <div id="note-tags-display"></div>
-        <input id="tag-input" type="text" placeholder="+ тег">
+        <button type="button" id="note-tags-btn" title="Теги заметки" aria-label="Теги заметки">🏷️</button>
+        <button type="button" id="note-due-btn" title="Даты и повтор" aria-label="Даты и повтор">📅</button>
         <select id="status-select">
           <option value="">Без статуса</option>
           <option value="todo">📋 Сделать</option>
           <option value="inprogress">⚙️ В процессе</option>
           <option value="done">✅ Готово</option>
         </select>
-        <input type="date" id="note-due" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;" title="Дата задачи (с)">
-        <span style="font-size:12px;color:var(--text-secondary);" title="Дата окончания">по</span>
-        <input type="date" id="note-due-end" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;" title="Дата окончания (по)">
-        <button type="button" id="note-due-clear" title="Убрать дату и диапазон (отменить планирование)" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-secondary);font-size:13px;flex-shrink:0;line-height:1.2;">✕</button>
-        <select id="note-repeat" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;max-width:150px;" title="Повтор задачи">
-          <option value="">Не повторять</option>
-          <option value="daily">Каждый день</option>
-          <option value="weekdays">Будни (Пн-Пт)</option>
-          <option value="weekly">Каждую неделю</option>
-          <option value="monthly">Каждый месяц</option>
-          <option value="yearly">Каждый год</option>
-        </select>
       </div>
     </div>
-    <div id="main-content">
+    <!-- FIX(kbfix5): выбор дат заметки — в модальном окне по кнопке -->
+<div class="modal-overlay" id="note-due-modal">
+  <div style="background:var(--modal-bg);padding:20px 24px;border-radius:var(--radius);width:90%;max-width:420px;max-height:calc(var(--app-height, 100vh) - 24px);overflow-y:auto;box-shadow:var(--shadow-lg);box-sizing:border-box;">
+    <h3 style="margin:0 0 14px;color:var(--text-main);">Даты и повтор</h3>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+      <span style="font-size:12px;color:var(--text-secondary);min-width:64px;flex-shrink:0;">Дата с</span>
+      <input type="date" id="note-due" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;flex:1;min-width:0;" title="Дата с">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+      <span style="font-size:12px;color:var(--text-secondary);min-width:64px;flex-shrink:0;">Дата по</span>
+      <input type="date" id="note-due-end" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;flex:1;min-width:0;" title="Дата по">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="font-size:12px;color:var(--text-secondary);min-width:64px;flex-shrink:0;">Повтор</span>
+      <select id="note-repeat" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel);color:var(--text-main);font-size:13px;flex:1;min-width:0;" title="Повтор задачи">
+        <option value="">Не повторять</option>
+        <option value="daily">Каждый день</option>
+        <option value="weekdays">Будни (Пн-Пт)</option>
+        <option value="weekly">Каждую неделю</option>
+        <option value="monthly">Каждый месяц</option>
+        <option value="yearly">Каждый год</option>
+      </select>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:18px;">
+      <button type="button" id="note-due-clear" class="btn-secondary" style="flex-shrink:0;">✕ Убрать дату</button>
+      <button type="button" id="note-due-modal-close" class="btn-primary">Готово</button>
+    </div>
+  </div>
+</div>
+<!-- FIX(kbfix5): теги заметки — в модальном окне по кнопке -->
+<div class="modal-overlay" id="note-tags-modal">
+  <div style="background:var(--modal-bg);padding:20px 24px;border-radius:var(--radius);width:90%;max-width:420px;max-height:calc(var(--app-height, 100vh) - 24px);overflow-y:auto;box-shadow:var(--shadow-lg);box-sizing:border-box;">
+    <h3 style="margin:0 0 14px;color:var(--text-main);">Теги заметки</h3>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <input id="tag-input" type="text" placeholder="Новый тег… (Enter или запятая)" autocomplete="off" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--mac-panel-solid);color:var(--text-main);font-size:14px;">
+      <button type="button" id="tag-add-btn" class="btn-primary" style="flex-shrink:0;">＋ Добавить</button>
+    </div>
+    <div id="note-tags-display" style="display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-content:flex-start;"></div>
+    <div id="note-tags-empty" style="font-size:13px;color:var(--text-secondary);">Тегов пока нет — добавьте первый</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:18px;">
+      <button type="button" id="note-tags-modal-close" class="btn-primary">Готово</button>
+    </div>
+  </div>
+</div>
+<div id="main-content">
       <div id="editor-view"></div>
       <div id="table-view" class="hidden"></div>
       <div id="backlinks-section"></div>
@@ -1403,7 +1491,10 @@ function updateThemeSwitcher() {
   container.appendChild(modeBtn);
 }
 
-// ===================== App height =====================
+//FIX(kbfix1): константный интерфейс при открытой клавиатуре — компактный режим + держим курсор видимым
+// ===================== App height + клавиатура =====================
+var __kbState = false;
+var __efvTimer = null;
 function setAppHeight() {
   var pc = (typeof deviceMode !== 'undefined' && deviceMode === 'pc');
   var h = window.innerHeight;
@@ -1416,23 +1507,95 @@ function setAppHeight() {
     if (!zoomed && dh > 2) h = Math.max(240, Math.round(vv.height));
   }
   document.documentElement.style.setProperty('--app-height', h + 'px');
+  if (__kbState) ensureFocusVisibleSoon();
 }
 window.addEventListener('resize', setAppHeight);
 window.addEventListener('orientationchange', function() { setTimeout(setAppHeight, 100); });
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', setAppHeight);
-  window.visualViewport.addEventListener('scroll', setAppHeight);
+  window.visualViewport.addEventListener('scroll', function() {
+    setAppHeight();
+    //FIX(kbfix1): iOS при открытой клавиатуре сдвигает страницу вверх к полю — возвращаем окно на место
+    if (__kbState && window.visualViewport && window.visualViewport.offsetTop > 60) {
+      try { window.scrollTo(0, 0); } catch (eVVS) {}
+    }
+  });
 }
-// при фокусе в поле ввода — докрутить к нему после подъёма клавиатуры
+function isKbEditable(t) {
+  if (!t) return false;
+  if (t.isContentEditable === true) return true;
+  if (t.tagName === 'TEXTAREA') return true;
+  if (t.tagName === 'INPUT') {
+    var ty = (t.type || 'text');
+    if (ty === 'date' || ty === 'time' || ty === 'file' || ty === 'button' || ty === 'checkbox' || ty === 'radio' || ty === 'color') return false;
+    return true;
+  }
+  return false;
+}
+//FIX(kbfix9): класс kb-open больше не влияет на вид (компактный масштаб постоянный) — остался только для отладки
+function updateKbState() {
+  var on = isKbEditable(document.activeElement);
+  if (!on && window.visualViewport) {
+    var vvk = window.visualViewport;
+    if ((vvk.scale || 1) <= 1.01 && window.innerHeight - vvk.height > 120) on = true;
+  }
+  if (on === __kbState) return;
+  __kbState = on;
+  try { document.documentElement.classList.toggle('kb-open', on); } catch (eKbC) {}
+  if (on) {
+    try { window.scrollTo(0, 0); } catch (eKbS) {}
+    setTimeout(function() { if (__kbState) { try { window.scrollTo(0, 0); } catch (eKbS2) {} } }, 160);
+  }
+  if (__efvTimer) clearTimeout(__efvTimer);
+  __efvTimer = setTimeout(function(){ __efvTimer = null; if (__kbState) ensureFocusVisible(); }, on ? 300 : 80);
+}
+function ensureFocusVisibleSoon(delay) {
+  if (__efvTimer) clearTimeout(__efvTimer);
+  __efvTimer = setTimeout(function(){ __efvTimer = null; if (__kbState) ensureFocusVisible(); }, delay || 220);
+}
+//FIX(kbfix1): держать курсор или поле видимым над клавиатурой на любом экране
+function ensureFocusVisible() {
+  var t = document.activeElement;
+  if (!isKbEditable(t)) return;
+  var vv = window.visualViewport;
+  var vh = vv ? Math.round(vv.height) : window.innerHeight;
+  var vtop = vv ? Math.round(vv.offsetTop) : 0;
+  var r = null;
+  if (t.isContentEditable) {
+    try {
+      var sel = window.getSelection();
+      if (sel && sel.rangeCount) r = sel.getRangeAt(0).cloneRange().getBoundingClientRect();
+    } catch (eEfR) {}
+    if (!r || (!r.height && !r.width)) { try { r = t.getBoundingClientRect(); } catch (eEfR2) { return; } }
+  } else { try { r = t.getBoundingClientRect(); } catch (eEfR3) { return; } }
+  if (!r) return;
+  if (r.top >= vtop + 4 && r.bottom <= vtop + vh - 4) return; // уже видно целиком
+  var anchor = vtop + Math.round(vh * 0.35); // caret — на треть высоты видимой области
+  var dy = r.bottom > vtop + vh ? r.bottom - anchor : r.top - anchor;
+  if (Math.abs(dy) < 6) return;
+  var sp = null, p = t.parentElement;
+  while (p) {
+    try {
+      var cs = getComputedStyle(p);
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 1) { sp = p; break; }
+    } catch (eEfC) {}
+    if (p === document.body) break;
+    p = p.parentElement;
+  }
+  if (!sp) sp = document.scrollingElement || document.documentElement;
+  var before = sp.scrollTop;
+  sp.scrollTop = before + dy;
+  if (Math.abs((sp.scrollTop - before) - dy) > 4) { try { window.scrollBy(0, dy - (sp.scrollTop - before)); } catch (eEfW) {} }
+}
 document.addEventListener('focusin', function(e) {
-  var t = e.target;
-  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
-    setTimeout(function() {
-      try { t.scrollIntoView({ block: 'nearest' }); } catch (e1) { try { t.scrollIntoView(false); } catch (e2) {} }
-      setAppHeight();
-    }, 250);
+  updateKbState();
+  if (isKbEditable(e.target)) {
+    ensureFocusVisibleSoon(120);
+    ensureFocusVisibleSoon(460);
+    setTimeout(setAppHeight, 120);
   }
 });
+document.addEventListener('focusout', function() { setTimeout(updateKbState, 160); });
 
 // ===================== Helpers =====================
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -2926,9 +3089,19 @@ function openNote(id) {
 }
 
 // ===================== Tags =====================
+/* FIX(kbfix5): теги рендерятся в модалке, кнопка 🏷️ показывает счётчик */
 function renderNoteTags() {
   var display = document.getElementById('note-tags-display');
+  if (!display) return;
   display.innerHTML = '';
+  var empty = document.getElementById('note-tags-empty');
+  var tagBtn = document.getElementById('note-tags-btn');
+  var cnt = currentNote ? (currentNote.tags||[]).length : 0;
+  if (tagBtn) {
+    tagBtn.classList.toggle('tags-active', cnt > 0);
+    if (cnt > 0) tagBtn.setAttribute('data-count', cnt); else tagBtn.removeAttribute('data-count');
+  }
+  if (empty) empty.style.display = cnt ? 'none' : '';
   if (!currentNote) return;
   (currentNote.tags||[]).forEach(function(tag) {
     var el = document.createElement('span');
@@ -14150,9 +14323,12 @@ if (dueInp) {
     dbPut(currentNote).then(refire);
   });
   setInterval(function(){
-    if (!currentNote || document.activeElement === dueInp) return;
-    dueInp.value = currentNote.due || '';
-    if (dueClrBtn) dueClrBtn.style.display = currentNote.due ? '' : 'none';
+    if (!currentNote) return;
+    if (document.activeElement !== dueInp) dueInp.value = currentNote.due || '';
+    if (dueClrBtn) dueClrBtn.style.display = (currentNote.due || currentNote.dueEnd || currentNote.repeat) ? '' : 'none';
+    /* FIX(kbfix5): подсветка кнопки дат */
+    var dueBtnSt = document.getElementById('note-due-btn');
+    if (dueBtnSt) dueBtnSt.classList.toggle('due-active', !!(currentNote.due || currentNote.dueEnd || currentNote.repeat));
   }, 600);
 }
 var dueEndInp = document.getElementById('note-due-end');
@@ -14198,6 +14374,42 @@ if (repInp) {
     if (repInp.value !== v) repInp.value = v;
   }, 600);
 }
+})();
+</script>
+
+<script>
+/* ===================== FIX(kbfix5): модалки дат и тегов ===================== */
+(function(){
+'use strict';
+function bindModal(id, btnId, closeId, onOpen) {
+  var ov = document.getElementById(id);
+  if (!ov) return;
+  var open = function() {
+    ov.classList.add('show');
+    if (onOpen) onOpen();
+  };
+  var close = function() { ov.classList.remove('show'); };
+  var btn = document.getElementById(btnId);
+  if (btn) btn.onclick = open;
+  var cls = document.getElementById(closeId);
+  if (cls) cls.onclick = close;
+  ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && ov.classList.contains('show')) close();
+  });
+  return close;
+}
+bindModal('note-due-modal', 'note-due-btn', 'note-due-modal-close');
+bindModal('note-tags-modal', 'note-tags-btn', 'note-tags-modal-close', function() {
+  var ti = document.getElementById('tag-input');
+  if (ti) setTimeout(function(){ ti.focus(); }, 60);
+});
+var addBtn5 = document.getElementById('tag-add-btn');
+var tagInp5 = document.getElementById('tag-input');
+if (addBtn5 && tagInp5) addBtn5.onclick = function() {
+  if (typeof addTag === 'function' && tagInp5.value.trim()) { addTag(tagInp5.value); tagInp5.value = ''; }
+  tagInp5.focus();
+};
 })();
 </script>
 
