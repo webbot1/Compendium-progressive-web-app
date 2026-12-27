@@ -425,6 +425,21 @@ a { text-decoration: none; color: var(--accent); }
 .table-note-wrapper { overflow-x: auto; margin-bottom: 16px; }
 .table-note-wrapper.vs { overflow-y: auto; overflow-x: auto; position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: calc(var(--app-height) - 280px); }
 .table-note-wrapper.vs .table-note-editor thead th { position: sticky; top: 0; z-index: 2; background: var(--gray-light); }
+/*FIX(kbpin1): чек-боксы закрепления в шапке заметки */
+.freeze-wrap { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.freeze-wrap input { accent-color: var(--accent); cursor: pointer; margin: 0; vertical-align: middle; }
+/*FIX(kbpin1): закрепление строки заголовков (вертикальная прокрутка внутри обёртки) */
+.table-note-wrapper.pin-row { overflow-y: auto; max-height: calc(var(--app-height) - 280px); }
+.table-note-wrapper.pin-row .table-note-editor thead th { position: sticky; top: 0; z-index: 2; background: var(--mac-panel-solid, var(--gray-light)); }
+/*FIX(kbpin1): закрепление первого столбца (номер строки + первый столбец данных) */
+.table-note-wrapper.pin-col .table-note-editor th:first-child,
+.table-note-wrapper.pin-col .table-note-editor td:first-child { position: sticky; left: 0; z-index: 1; background: var(--mac-panel-solid, #fff); box-shadow: inset -1px 0 0 var(--border); }
+.table-note-wrapper.pin-col .table-note-editor th:nth-child(2),
+.table-note-wrapper.pin-col .table-note-editor td:nth-child(2) { position: sticky; left: 44px; z-index: 1; background: var(--mac-panel-solid, #fff); box-shadow: inset -1px 0 0 var(--border); }
+.table-note-wrapper.pin-col .table-note-editor thead th:first-child,
+.table-note-wrapper.pin-col .table-note-editor thead th:nth-child(2) { z-index: 3; }
+/*FIX(kbpin1): распорки виртуального скролла не закрепляем */
+.table-note-wrapper.pin-col .table-note-editor tr.vs-spacer-row td { position: static !important; background: transparent !important; box-shadow: none !important; }
 .col-letter-row th { padding: 1px 4px; font-size: 10px; font-weight: 600; color: var(--text-secondary); }
 .col-letter-row { line-height: 1.2; }
 .vs-spacer-row td { padding: 0 !important; border: none !important; }
@@ -1130,6 +1145,13 @@ try { applyDeviceMode(); } catch(e) {}
           <option value="inprogress">⚙️ В процессе</option>
           <option value="done">✅ Готово</option>
         </select>
+        <!-- FIX(kbpin1): чек-боксы закрепления первого столбца и строки заголовков табличной заметки -->
+        <label id="freeze-col-wrap" class="freeze-wrap" style="display:none;" title="При горизонтальной прокрутке закрепляет строку номеров и первый столбец таблицы">
+          <input type="checkbox" id="freeze-col-chk"> Закрепить 1 столбец
+        </label>
+        <label id="freeze-row-wrap" class="freeze-wrap" style="display:none;" title="При вертикальной прокрутке закрепляет строку заголовков таблицы">
+          <input type="checkbox" id="freeze-row-chk"> Закрепить 1 строку
+        </label>
       </div>
     </div>
     <!-- FIX(kbfix5): выбор дат заметки — в модальном окне по кнопке -->
@@ -3068,6 +3090,15 @@ function openNote(id) {
   document.getElementById('note-title-input').value = note.title || '';
   var statusSelect = document.getElementById('status-select');
   if (statusSelect) statusSelect.value = note.status || '';
+  /*FIX(kbpin1): чек-боксы закрепления видны только у табличных заметок*/
+  var fzCw = document.getElementById('freeze-col-wrap');
+  var fzRw = document.getElementById('freeze-row-wrap');
+  if (fzCw) fzCw.style.display = note.isTableNote ? '' : 'none';
+  if (fzRw) fzRw.style.display = note.isTableNote ? '' : 'none';
+  var fzCc = document.getElementById('freeze-col-chk');
+  var fzRc = document.getElementById('freeze-row-chk');
+  if (fzCc) fzCc.checked = !!note.freezeCol;
+  if (fzRc) fzRc.checked = !!note.freezeRow;
   renderNoteTags();
   if (note.isTableNote) {
     document.getElementById('editor-view').classList.add('hidden');
@@ -3708,7 +3739,9 @@ function renderTableNoteEditor() {
   }
 
   var tableWrapper = document.createElement('div');
-  tableWrapper.className = 'table-note-wrapper' + (useVS ? ' vs' : '');
+  /*FIX(kbpin1): закрепление строки заголовков и первого столбца — классы на обёртке*/
+  var pinRow = !!n.freezeRow, pinCol = !!n.freezeCol;
+  tableWrapper.className = 'table-note-wrapper' + (useVS ? ' vs' : '') + (pinRow ? ' pin-row' : '') + (pinCol ? ' pin-col' : '');
   var table = document.createElement('table');
   table.className = 'table-note-editor';
   var thead = document.createElement('thead');
@@ -8165,6 +8198,28 @@ function setupEvents() {
   document.getElementById('btn-triz').onclick = function() { switchView('triz'); };
   document.getElementById('btn-cad').onclick = function() { switchView('cad'); };
 
+  /*FIX(kbpin1): чек-боксы закрепления первого столбца и строки заголовков табличной заметки*/
+  var fzColChk = document.getElementById('freeze-col-chk');
+  var fzRowChk = document.getElementById('freeze-row-chk');
+  function kbPinRender() {
+    try {
+      if (currentNote && currentNote.isTableNote && typeof renderTableNoteEditor === 'function' && currentView === 'editor') renderTableNoteEditor();
+    } catch (ePin) {}
+  }
+  if (fzColChk) fzColChk.addEventListener('change', function() {
+    if (!currentNote || !currentNote.isTableNote) { this.checked = false; return; }
+    currentNote.freezeCol = this.checked;
+    currentNote.updated = Date.now();
+    dbPut(currentNote);
+    kbPinRender();
+  });
+  if (fzRowChk) fzRowChk.addEventListener('change', function() {
+    if (!currentNote || !currentNote.isTableNote) { this.checked = false; return; }
+    currentNote.freezeRow = this.checked;
+    currentNote.updated = Date.now();
+    dbPut(currentNote);
+    kbPinRender();
+  });
   var statusSelect = document.getElementById('status-select');
   if (statusSelect) statusSelect.addEventListener('change', function() {
     if (!currentNote) return;
