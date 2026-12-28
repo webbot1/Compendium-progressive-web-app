@@ -953,6 +953,13 @@ thead th, .table-note-editor th, .block-table .table-block th { background: rgba
 <meta name="theme-color" content="#2d6a4f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2316a34a'/%3E%3Cpath d='M14 16h16l4 5h16v27H14z' fill='white'/%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2316a34a'/%3E%3Cpath d='M14 16h16l4 5h16v27H14z' fill='white'/%3E%3C/svg%3E">
+<style>
+/*FIX(wrap1): перенос текста в ячейках таблицы — переключатель «Переносить текст» в меню столбца (кнопка-фильтр в шапке). Виртуальный скролл при активном переносе отключается*/
+.table-note-editor td.wrap-on { vertical-align: top; }
+.cell-input.cell-wrap { display: block; white-space: pre-wrap; word-break: break-word; resize: none; overflow: hidden; min-height: 1.6em; height: auto; field-sizing: content; }
+@supports not (field-sizing: content) { .cell-input.cell-wrap { overflow: auto; height: 4.6em; } }
+
+</style>
 </head>
 <body>
 <script>
@@ -3796,7 +3803,7 @@ function renderTableNoteEditor() {
   var VS_THRESHOLD = 200;
   var ROW_H = 36;
   var BUFFER = 5;
-  var useVS = n.rows.length > VS_THRESHOLD;
+  var useVS = n.rows.length > VS_THRESHOLD && !tblAnyColWrap(n); /*FIX(wrapw1): перенос несовместим с фиксированной высотой строк VS — на время переноса скролл отключается*/
 
   if (useVS) {
     var info = document.createElement('div');
@@ -3950,8 +3957,12 @@ function renderTableNoteEditor() {
         tr.appendChild(rh);
         n.columns.forEach(function(col, ci) {
           var td = document.createElement('td');
-          var input = document.createElement('input');
-          input.type = 'text'; input.className = 'cell-input'; input.spellcheck = false;
+          /*FIX(wrap1): при переносе текста ячейка — textarea, чтобы текст шёл в несколько строк*/
+          var _wrp = !!(n.colWrap && n.colWrap[ci]);
+          var input = document.createElement(_wrp ? 'textarea' : 'input');
+          if (_wrp) { input.className = 'cell-input cell-wrap'; td.classList.add('wrap-on'); }
+          else { input.type = 'text'; input.className = 'cell-input'; }
+          input.spellcheck = false;
           input.value = row[ci] || '';
           if (n.formulas && n.formulas[ri + ',' + ci]) input.classList.add('cell-formula');
                     var iscf = !!(n.colFormulas && n.colFormulas[ci]);
@@ -3970,8 +3981,8 @@ function renderTableNoteEditor() {
             }
           });
           input.addEventListener('input', function() { tblGrowColInput(table, ci, colW, table._colFit, this.value, 800); });
-          /*FIX(live): Enter подтверждает ячейку и запускает пересчёт*/
-          input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+          /*FIX(live): Enter подтверждает ячейку и запускает пересчёт; FIX(wrap1): в textarea Enter — перенос строки, подтверждение по Ctrl+Enter*/
+          input.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !(this.tagName === 'TEXTAREA' && !e.ctrlKey)) { e.preventDefault(); this.blur(); } });
           input.addEventListener('focus', function() {
             var r2 = parseInt(this.dataset.vsR), c2 = parseInt(this.dataset.vsC);
             if (n.formulas && n.formulas[r2 + ',' + c2]) { this.value = n.formulas[r2 + ',' + c2]; this.select(); }
@@ -4045,8 +4056,12 @@ function renderTableNoteEditor() {
       tr.appendChild(rh);
       n.columns.forEach(function(col, ci) {
         var td = document.createElement('td');
-        var input = document.createElement('input');
-        input.type = 'text'; input.className = 'cell-input'; input.spellcheck = false;
+        /*FIX(wrap1): при переносе текста ячейка — textarea (vs-режим с переносом не активен: tblAnyColWrap отключает его выше)*/
+        var _wrp = !!(n.colWrap && n.colWrap[ci]);
+        var input = document.createElement(_wrp ? 'textarea' : 'input');
+        if (_wrp) { input.className = 'cell-input cell-wrap'; td.classList.add('wrap-on'); }
+        else { input.type = 'text'; input.className = 'cell-input'; }
+        input.spellcheck = false;
         input.value = row[ci] || '';
         if (n.formulas && n.formulas[ri + ',' + ci]) input.classList.add('cell-formula');
                 var iscf = !!(n.colFormulas && n.colFormulas[ci]);
@@ -4062,8 +4077,8 @@ function renderTableNoteEditor() {
           if (this.value && this.value.charAt(0) === '=') this.value = (n.rows[ri][ci] === undefined || n.rows[ri][ci] === null) ? '' : String(n.rows[ri][ci]);
         });
         input.addEventListener('input', function() { tblGrowColInput(table, ci, colW, table._colFit, this.value, 800); });
-        /*FIX(live): Enter подтверждает ячейку и запускает пересчёт*/
-        input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+        /*FIX(live): Enter подтверждает ячейку и запускает пересчёт; FIX(wrap1): в textarea Enter — перенос строки, подтверждение по Ctrl+Enter*/
+        input.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !(this.tagName === 'TEXTAREA' && !e.ctrlKey)) { e.preventDefault(); this.blur(); } });
         input.addEventListener('focus', function() {
           if (n.formulas && n.formulas[ri + ',' + ci]) { this.value = n.formulas[ri + ',' + ci]; this.select(); }
         });
@@ -4143,6 +4158,27 @@ function tblGetColWidths(n) {
   w.length = n.columns.length;
   return w;
 }
+/*FIX(wrap1): флаг переноса текста по столбцам — по образцу tblGetColWidths*/
+function tblGetColWraps(n) {
+  var w = Array.isArray(n.colWrap) ? n.colWrap.slice() : [];
+  while (w.length < n.columns.length) w.push(false);
+  w.length = n.columns.length;
+  return w;
+}
+function tblAnyColWrap(n) { return Array.isArray(n.colWrap) && n.colWrap.some(function(x) { return !!x; }); }
+/*FIX(wrapw1): ширина столбца с переносом — по самому длинному слову (перенос идёт по границам слов), зажата между 70 и 360px*/
+function tblWrapColWidth(n, ci) {
+  var mctx = tblMeasureCtx();
+  var longest = 0;
+  var header = (n.columns && n.columns[ci] != null) ? String(n.columns[ci]) : '';
+  header.split(/[\s\n]+/).forEach(function(wd) { if (wd) longest = Math.max(longest, tblMeasureW(mctx, wd, 12, '500')); });
+  for (var r = 0; r < n.rows.length && r < 300; r++) {
+    var v = (n.rows[r] && n.rows[r][ci] != null) ? String(n.rows[r][ci]) : '';
+    if (!v) continue;
+    v.split(/[\s\n]+/).forEach(function(wd) { if (wd) longest = Math.max(longest, tblMeasureW(mctx, wd, 14)); });
+  }
+  return Math.max(70, Math.min(360, longest + 18));
+}
 function tblGetBlockColW(block, numCols) {
   var w = Array.isArray(block.colW) ? block.colW.slice() : [];
   while (w.length < numCols) w.push(null);
@@ -4173,10 +4209,17 @@ function tblRefitTableCols(n, tableEl) {
   var mctx = tblMeasureCtx();
   var colW = tblGetColWidths(n);
   for (var ci = 0; ci < n.columns.length; ci++) {
-    if (colW[ci]) continue;
-    var vals = [];
-    for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][ci]);
-    var fw = tblFitCol(mctx, vals, n.columns[ci], 70, 800);
+    /*FIX(wrapw1): столбец с переносом живёт по самому длинному слову — пересчитывается даже при заданной ширине*/
+    if (colW[ci] && !(n.colWrap && n.colWrap[ci])) continue;
+    var fw;
+    if (n.colWrap && n.colWrap[ci]) {
+      fw = tblWrapColWidth(n, ci);
+      var arrW = tblGetColWidths(n); arrW[ci] = fw; n.colWidths = arrW;
+    } else {
+      var vals = [];
+      for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][ci]);
+      fw = tblFitCol(mctx, vals, n.columns[ci], 70, 800);
+    }
     if (tableEl._colFit) tableEl._colFit[ci] = fw;
     if (n._fitCache && n._fitCache.fitW) n._fitCache.fitW[ci] = fw;
     if (tableEl._colEls[ci + 1]) tableEl._colEls[ci + 1].style.width = fw + 'px';
@@ -4290,6 +4333,7 @@ function tblColInsertAt(n, pos, cells, name) {
   n.rows.forEach(function(r, ri2) { r.splice(pos, 0, (cells && cells[ri2] !== undefined) ? cells[ri2] : ''); });
   if (tblFilterState && tblFilterState.noteId === n.id) tblFilterState.cols.splice(pos, 0, { search: '', selected: null, sort: 0 });
   if (Array.isArray(n.colWidths)) n.colWidths.splice(pos, 0, null);
+  if (Array.isArray(n.colWrap)) n.colWrap.splice(pos, 0, false); if (Array.isArray(n.colWrapPrev)) n.colWrapPrev.splice(pos, 0, null);
   n.updated = Date.now(); dbPut(n); renderTableNoteEditor();
 }
 function tblColClear(n, ci) { n.rows.forEach(function(r) { r[ci] = ''; }); n.updated = Date.now(); dbPut(n); renderTableNoteEditor(); }
@@ -4303,6 +4347,7 @@ function tblColDelete(n, ci) {
   tblFormulaOnColsChange(n, ci, -1);
   if (tblFilterState && tblFilterState.noteId === n.id) tblFilterState.cols.splice(ci, 1);
   if (Array.isArray(n.colWidths)) n.colWidths.splice(ci, 1);
+  if (Array.isArray(n.colWrap)) n.colWrap.splice(ci, 1); if (Array.isArray(n.colWrapPrev)) n.colWrapPrev.splice(ci, 1);
   n.updated = Date.now(); dbPut(n); tblFilterState = null; renderTableNoteEditor();
 }
 function tblColMenuBlockCopy(block, ci) { tblColClipboard = { name: null, cells: block.rows.map(function(r) { return r[ci] !== undefined ? String(r[ci]) : ''; }) }; }
@@ -4470,7 +4515,38 @@ function tblFilterMenuOpen(btn, ci, n, fst) {
   var allCb = document.createElement('input'); allCb.type = 'checkbox';
   var allLbl = document.createElement('span'); allLbl.textContent = 'Выделить всё';
   allWrap.appendChild(allCb); allWrap.appendChild(allLbl);
+  var wrapWrap = document.createElement('label'); wrapWrap.className = 'fm-all';
+  wrapWrap.title = 'Переносить текст ячеек этого столбца по строкам. Виртуальный скролл на время отключается';
+  var wrapCb = document.createElement('input'); wrapCb.type = 'checkbox';
+  wrapCb.checked = !!(n.colWrap && n.colWrap[ci]);
+  var wrapLbl = document.createElement('span'); wrapLbl.textContent = 'Переносить текст';
+  wrapWrap.appendChild(wrapCb); wrapWrap.appendChild(wrapLbl);
+  wrapCb.addEventListener('change', function(e) {
+    e.stopPropagation();
+    var wr = tblGetColWraps(n);
+    wr[ci] = wrapCb.checked;
+    n.colWrap = wr;
+    /*FIX(wrapw1): автоширина при переносе — прежняя ширина сохраняется и возвращается при отключении*/
+    if (!Array.isArray(n.colWrapPrev)) n.colWrapPrev = [];
+    if (wrapCb.checked) {
+      if (n.colWrapPrev[ci] === undefined) {
+        var cwOn = tblGetColWidths(n);
+        n.colWrapPrev[ci] = (cwOn[ci] != null) ? cwOn[ci] : null;
+      }
+      var cwNew = tblGetColWidths(n);
+      cwNew[ci] = tblWrapColWidth(n, ci);
+      n.colWidths = cwNew;
+    } else if (n.colWrapPrev[ci] !== undefined) {
+      var cwOff = tblGetColWidths(n);
+      cwOff[ci] = n.colWrapPrev[ci];
+      n.colWidths = cwOff;
+      n.colWrapPrev[ci] = null;
+    }
+    n.updated = Date.now(); dbPut(n);
+    tblFilterMenuClose(); renderTableNoteEditor();
+  });
   foot.appendChild(allWrap);
+  foot.appendChild(wrapWrap);
   var resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.textContent = 'Сброс';
   resetBtn.onclick = function(e) { e.stopPropagation(); f.search = ''; f.selected = null; f.sort = 0; tblFilterMenuClose(); renderTableNoteEditor(); };
   foot.appendChild(resetBtn);
@@ -5406,6 +5482,27 @@ function olapFillSources() {
 }
 
 function closeOlapPanel() { document.getElementById('olap-panel').classList.add('hidden'); }
+
+/*FIX(olapreset1): полный сброс состояния куба — измерения, меры, фильтры, drills, формулы, представление и результат*/
+function olapResetAll() {
+  OLAP.dims = []; OLAP.measures = []; OLAP.filters = []; OLAP.drilled = [];
+  OLAP.formulas = []; OLAP.dimFx = {}; OLAP.dimSrc = {};
+  OLAP.limit = 100; OLAP.sortMode = 'name'; OLAP.view = 'value';
+  OLAP.heat = false; OLAP.topN = 0; OLAP.transposed = false; OLAP.bars = false; OLAP.lastCv = null; OLAP.lastSql = null;
+  OLAP.rowKeys = []; OLAP.colKeys = []; OLAP.cells = {}; OLAP.rowTotals = {}; OLAP.colTotals = {}; OLAP.grand = null;
+  OLAP.rowDimName = ''; OLAP.colDimName = '';
+  var el = null;
+  el = document.getElementById('olap-limit'); if (el) el.value = '100';
+  el = document.getElementById('olap-sort'); if (el) el.value = 'name';
+  el = document.getElementById('olap-view'); if (el) el.value = 'value';
+  el = document.getElementById('olap-topn'); if (el) el.value = '0';
+  el = document.getElementById('olap-heat'); if (el) el.checked = false;
+  el = document.getElementById('olap-bars'); if (el) el.checked = false;
+  el = document.getElementById('olap-unwind'); if (el) el.style.display = 'none';
+  var r1 = document.getElementById('olap-result'); if (r1) r1.innerHTML = '';
+  var r2 = document.getElementById('olap-sql-out'); if (r2) r2.innerHTML = '';
+  olapSourceChanged();
+}
 
 function olapGetNote() {
   var sel = document.getElementById('olap-src');
@@ -6685,6 +6782,7 @@ function olapWireOnce() {
   document.getElementById('olap-sql-btn').onclick = showOlapSql;
   document.getElementById('olap-export').onclick = exportOlapTable;
   document.getElementById('olap-excel').onclick = exportOlapExcel;
+  document.getElementById('olap-reset').onclick = olapResetAll;
   document.getElementById('olap-transpose').onclick = olapTranspose;
   document.getElementById('olap-formula').onclick = olapFormulaDialog;
   document.getElementById('olap-sc-save').onclick = olapSaveScenario;
@@ -14068,6 +14166,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <button class="olap-btn" id="olap-sql-btn">SQL</button>
     <button class="olap-btn" id="olap-export">Экспорт в таблицу</button>
     <button class="olap-btn" id="olap-excel">📊 Excel</button>
+    <button class="olap-btn" id="olap-reset" title="Сбросить куб: измерения, меры, фильтры, формулы, представление и результат">⟲ Сбросить</button>
   </div>
   <div class="olap-row">
     <span class="olap-hint">Представление:</span>
