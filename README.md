@@ -49,18 +49,18 @@
 
 ## Русский
 
-**Компендиум** — это универсальное cross-platform приложение «всё в одном» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль и CAD-систему, AI-ассистент с семантическим поиском по заметкам.
+**Компендиум** — это универсальное кросс-платформенное веб-приложение по принципу «всё в одном» или «всё нужное подтрукой» с гибким доступом для работы с данными, заметками, расчетами и чертежами. Программа объединяет текстовый редактор, урезанный Excel, SQL-движок, Канбан, ТРИЗ-модуль, CAD-систему, AI-ассистент с семантическим поиском по заметкам с моделью трансформера e5-small, режимом старого доброго BM-25 (Best Match 25) или гибридный поиск для уточнения найденного простого поиска нейросетью.
 
 ### 🌐 Концепция и Доступность
 
 <details>
 <summary>Показать</summary>
 
-* **Полная кроссплатформенность:** Работает онлайн, как веб-офлайн (PWA приложение), а также в виде отдельных сборок с диска устройства (APK для Android и EXE для Windows). Внутри APK и EXE используются свои изолированные WEB-окружения (WebView).
-* **Локальное хранение:** Все данные хранятся только на вашем устройстве — заметки, база SQL и тяжёлые данные (срезы куба, снимки, лог действий, чертежи, ТРИЗ) — в `IndexedDB` вашего браузера или WebView, а мелкие настройки интерфейса — в `localStorage`. Полная приватность — никаких внешних серверов. Имеется поддержка сервера в локальной сети.
-* **Переносимость хранилища:** при обновлении с ранних версий данные из `localStorage` автоматически мигрируют в `IndexedDB` при первом запуске — вручную ничего переносить не нужно.
+* **Полная кроссплатформенность:** Работает онлайн, как веб-офлайн (PWA приложение), то есть кэшируется, после чего не требует интернета, ведь всё уже загружено, а также в виде отдельных сборок с диска устройства (APK для Android и EXE для Windows) через разные сборщики типа "html2apk" или "html2exe". Внутри APK и EXE используются свои изолированные WEB-окружения (WebViews).
+* **Локальное хранение:** Все данные хранятся только на вашем устройстве — заметки, база SQL и тяжёлые данные (срезы куба, снимки, лог действий, чертежи, ТРИЗ) — в `IndexedDB` вашего браузера, а мелкие настройки интерфейса — в `localStorage`. Полная приватность — никаких внешних серверов. Имеется поддержка сервера в локальной сети (через NodeJS например).
+* **Переносимость хранилища:** при обновлении с ранних версий данные из `localStorage` автоматически мигрируют в `IndexedDB` при первом запуске — вручную ничего переносить не нужно (для обновления из ссылки может требоваться несколько перещупусков, прежде чем нужный кэш подтягивается).
 * **Автономность:** При первом запуске библиотека SQL кэшируется для работы офлайн. Дашборды и Лог работают офлайн «из коробки».
-* **Перенос данных:** Файл базы данных легко переносится между устройствами любым удобным способом (например, через облако).
+* **Перенос данных:** Файл базы данных легко переносится между устройствами любым удобным способом (например, через облако). Для облачного переноса есть возможность использовать Rest API с OAuth токеном для Google диска или Яндекс диска (или и туда и туда).
 
 </details>
 
@@ -74,9 +74,9 @@
 <details>
 <summary>Показать</summary>
 
-* **Семантические связи:** Связывайте заметки по смыслу через Wiki-ссылки: `[[ссылка на другую заметку]]`.
-* **Блочная структура:** Текст делится на блоки (абзацы). Нажмите на 6 точек слева от блока (или зажмите пальцем на телефоне), дождитесь подсветки и перетащите блок в нужное место.
-* **Быстрое меню (`/` или `+`):** Нажмите `/` на ПК или кнопку `+` на телефоне в начале строки для вызова меню вставки блоков (таблицы, разделители, стили). Доступен быстрый поиск по меню.
+* **Семантические связи:** Связывайте заметки по смыслу через Wiki-ссылки: `[[ссылка на другую заметку]]`. Создавая ссылку на другую заметку, автоматически создаётся и ссылка обратно в другой заметке.
+* **Блочная структура:** Текст делится на блоки (абзацы). Нажмите на 6 точек слева от блока (или зажмите пальцем на телефоне), дождитесь подсветки и перетащите блок в нужное место, на блок, на место которого должен встать переносимый. Замещаемый встанет на бывшее место переносимого блока.
+* **Быстрое меню (`/` или кнопка `+`):** Нажмите `/` на ПК или кнопку `+` на телефоне в начале строки для вызова меню вставки блоков (таблицы, разделители, стили). Доступен быстрый поиск по меню.
 * **Управление:** Кнопка **«+ Новая заметка»** на сайдбаре создает документ. Кнопка **«Удалить»** (с подтверждением) очищает заметки.
 * **Экспорт:** Поддерживается выгрузка в форматы **Word** и **TXT**.
 
@@ -90,8 +90,7 @@
 * **Управление строками и столбцами:** Копируйте/вставляйте строки кликом по номеру слева. Столбцы управляются через меню фильтров (кнопка «Стрелочка» в заголовке).
 * **Перенос данных (ПК):** Сделайте ввод в ячейке неактивным, зажмите ЛКМ на пустом месте ячейки и перетащите её содержимое в другую.
 * **Формулы:** Поддерживаются формулы в стиле Excel. Заголовки столбцов соответствуют буквам (A, B, C...). Формулы пишутся поячеечно (без растягивания диапазонов), что подходит для быстрых расчетов. Также в заголовках столбцов есть значки формул, по ним можно применять формулы целиком к столбцам.
-* **Импорт/Экспорт Excel:** Поддерживается загрузка файлов `.xlsx` (первая строка обязательно должна быть заголовками) с сохранением и переносом формул.
-* *Примечание:* Для обновления результатов формул и выравнивания ширины колонок после импорта нажмите на название заметки в сайдбаре.
+* **Импорт/Экспорт Excel:** Поддерживается загрузка файлов `.xlsx` (первая строка обязательно должна быть заголовками) с сохранением и переносом формул. Также добавлен и импорт `.CSV` файлов (меню по кнопке импорта Excel).
 
 </details>
 
@@ -100,7 +99,7 @@
 <details>
 <summary>Показать</summary>
 
-* **Полноценный SQL:** К табличным заметкам можно применять SQL и сложные CTE-запросы.
+* **Полноценный SQL:** К табличным заметкам можно применять SQL и сложные CTE-запросы, цепочки запросов с CREATE TEMP TABLE... .
 * **Регистронезависимость для кириллицы:** Реализована кастомная функция `fold()` для обхода ограничений SQLite.
   * *Пример запроса:*
     ```sql
@@ -108,9 +107,9 @@
     FROM Сотрудники s 
     LEFT JOIN "Опыт работы" w ON fold(s.Имя) = fold(w.Имя);
     ```
-    *(Внимание: из-за внешнего обработчика функция fold() снижает скорость выполнения).*
-* **Сохранение:** Запросы сохраняются вместе с базой данных. Результат можно экспортировать в новую табличную заметку или встроить таблицей в текстовую заметку.
-* **OLAP-аналитика:** Кнопка **«Куб»** на сайдбаре открывает меню для построения OLAP-матриц на основе выбранных таблиц.
+    *(Внимание: из-за внешнего обработчика функция fold() снижает скорость выполнения). Однако можно обойти ограничение, например сначала, в CTE-запросе, применив функцию fold() к нужным столбцам и последующим использованием уже нормализованных столбцов*
+* **Сохранение:** Запросы сохраняются вместе с базой данных. Результат можно экспортировать в новую табличную заметку или встроить таблицей в текстовую заметку. Также сохраняются индексы AI-модели, срезы OLAP-куба, шаблоны.
+* **OLAP-аналитика:** Кнопка **«Куб»** на сайдбаре открывает меню для построения OLAP-матриц на основе выбранных таблиц. Есть топографическая подстветка значений, заполняющиеся бары в ячейках, возможность добавить фильтр или новую формулу к имеющимся мерам.
 
 </details>
 
@@ -152,190 +151,27 @@
 * **Вычисляемые измерения:** при добавлении измерения доступна трансформация: Год, Месяц (ГГГГ-ММ), Квартал, День, День недели, Целая часть, Корзина ×10, Корзина ×100, ЗАГЛАВНЫЕ. Столбец дат группируется по месяцам, числовой столбец — по десяткам и сотням. В шапке и «крошках» имя выглядит понятно, например «Месяц(Дедлайн)», а сверление и срезы учитывают трансформацию автоматически.
 * **Меры (агрегации):**
   * числовые — СУММА, СРЕДНЕЕ, МИНИМУМ, МАКСИМУМ, КОЛИЧЕСТВО, РАЗНЫХ (количество уникальных значений);
-  * текстовые — СПИСОК (все значения ячейки через запятую), СПИСОК ПОСТРОЧНО (каждое значение с новой строки), ПЕРВОЕ и ПОСЛЕДНЕЕ (первое/последнее значение группы в порядке строк таблицы). Текстовые меры показывают в ячейках перечни, имена и комментарии — отчёт отвечает не только «сколько», но и «из чего состоит».
+  * текстовые — СПИСОК (все значения ячейки через запятую), СПИСОК ПОСТРОЧНО (каждое значение с новой строки), ПЕРВОЕ и ПОСЛЕДНЕЕ (первое/последнее значение группы в порядке строк таблицы). Текстовые меры показывают в ячейках перечни, имена и комментарии — отчёт отвечает не только «сколько», но и «из чего состоит» (свёртка значений аггрегатной функцией с группировкой и тут же её развёртка для понимания из чего состоит конечное значение).
 * **Срезы (фильтры):** ограничение данных по значениям столбцов. Конфигурация куба (измерения, меры, срезы, представления) сохраняется кнопкой 💾 и восстанавливается через 📂 — любимые срезы переключаются в один тап.
 * **Представления:** само значение, % от итога, % по строкам, % по колонкам, ранг, нарастающий итог. Для текстовых мер представления не применяются — ячейка показывает само значение.
 * **Тепловая карта:** числовые ячейки подкрашиваются по величине — пики и провалы видны без чтения цифр (на текст она не влияет).
 * **Топ-N и сортировка:** показываются только крупнейшие значения, остальное сворачивается в строку «Прочие»; сортировка по имени или по величине (текстовые меры сортируются по алфавиту, детерминированно).
-* **Подсказки:** длинные текстовые значения в ячейках (например, большие списки) обрезаются с многоточием; полный текст показывается по наведению курсора или тапу на телефоне — таблица не растягивается.
+* **Подсказки:** длинные текстовые значения в ячейках (например, большие списки) обрезаются с многоточием; полный текст показывается по наведению курсора или доинному тапу на телефоне — таблица не растягивается, внутрь модального списка можно "заскочить" и листать его.
 * **Снимки (📸):** фиксируют результат построения куба на текущий момент — строки и значения всех числовых мер. Хранится до 20 снимков. Два снимка можно сравнить (⚖️): таблица «A / B / Δ / Δ %» по каждой мере с подсветкой расхождений зелёным/красным. Это основа what-if анализа: снимок рабочей таблицы = «как есть», снимок копии с изменёнными параметрами = «что если» — разница видна сразу.
 * **График (📈):** построение диаграмм прямо из куба — столбцы или линии по строкам либо по колонкам, выбор любой числовой меры. Отрицательные значения рисуются ниже нулевой линии красным, значения подписываются прямо на диаграмме; рендер на чистом SVG без библиотек.
 * **Бары (📊):** в каждой числовой ячейке рисуется полоска, пропорциональная значению от максимума колонки. С честной нулевой линией: положительные — зелёные вправо от нуля, отрицательные — красные влево, так что знаки различимы с первого взгляда. Работает поверх тепловой карты и во всех итогах.
 * **Дополнительно:** транспонирование (строки ↔ колонки), формулы поверх мер, закрепление шапки и столбца, просмотр сгенерированного SQL-запроса.
-* **Экспорт:** результат сохраняется в табличную заметку и в Excel (с сохранением структуры и итогов) — готовый отчёт в пару тапов.
+* **Экспорт:** результат сохраняется в табличную заметку и в Excel (с сохранением структуры и итогов) — готовый отчёт в пару тапов. Для списков построчно, полученных GROUP_CONCAT в заголовках табличных заметок есть чекбокс "Переносить текст" (это же надо использовать и в Excel).
 
 </details>
 
-<details>
-<summary>Пример SQL: OLAP-запрос по дефицитам упаковки (ноябрь 2026)</summary>
-
-```sql
--- 1. Поступления готовой продукции: все фасовщики одной таблицей
-
-CREATE TEMP TABLE GP_ALL AS
-SELECT 'З' AS Фасовщик, 10 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП З Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'А' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП А Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'Б' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП Б Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'В' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП В Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'Г' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП Г Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'Д' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП Д Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'Е' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП Е Ноябрь 2026" GROUP BY Препарат, Партия
-UNION ALL 
-SELECT 'Ж' AS Фасовщик, 30 AS Завод, Препарат, Партия, SUM(Сколько) AS СумСколько FROM "Поступления ГП Ж Ноябрь 2026" GROUP BY Препарат, Партия;
-
--- 2. Планы всех фасовщиков одной таблицей, с вычетом поставленной ГП
-
-CREATE TEMP TABLE PLAN_ALL AS
-SELECT 'З' AS Фасовщик, 10 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План З Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'З' AND fold(s.Препарат) = fold(g.Препарат) AND s.Месяц = g.Партия
-UNION ALL
-SELECT 'А' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План А Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'А' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'Б' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План Б Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'Б' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'В' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План В Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'В' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'Г' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План Г Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'Г' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'Д' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План Д Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'Д' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'Е' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План Е Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'Е' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия
-UNION ALL
-SELECT 'Ж' AS Фасовщик, 30 AS Завод, s.Препарат, s.Количество AS План, s.Партия, s.Месяц, COALESCE(g.СумСколько, 0) AS Поставлено, COALESCE(s.Количество, 0) - COALESCE(g.СумСколько, 0) AS Осталось, s.ВМ, s.Сырье, s.Примечание
-FROM "План Ж Ноябрь 2026" s
-LEFT JOIN GP_ALL g ON g.Фасовщик = 'Ж' AND fold(s.Препарат) = fold(g.Препарат) AND s.Партия = g.Партия;
-
--- 3. Факт: план × нормы. Строки без найденной нормы НЕ теряются (норма 0, пометка)
-
-CREATE TEMP TABLE FACT AS
-SELECT IIF(p.Фасовщик = 'З', 'Отчёт З', 'Основной') AS Отчёт,
-       p.Фасовщик, p.Завод, p.Препарат, p.Месяц, p.Партия, p.План, p.Поставлено, p.Осталось,
-       COALESCE(s.КраткийТекстОбъекта, '(норма не найдена)') AS Компонент,
-       COALESCE(s."Норма на 1 шт.", 0) AS "Норма на 1 шт.",
-       IIF(COALESCE(p.Осталось, 0) > 0, COALESCE(p.Осталось, 0) * COALESCE(s."Норма на 1 шт.", 0), 0) AS Нужно,
-       p.ВМ, p.Сырье, p.Примечание,
-       (SELECT w.Описание FROM "Препараты - описание типа и цели применения" w
-         WHERE fold(p.Препарат) LIKE fold('%' || w.НазПреп || '%') LIMIT 1) AS Описание
-FROM PLAN_ALL p
-LEFT JOIN (SELECT DISTINCT Завод, "Название материала", КраткийТекстОбъекта, "Норма на 1 шт." FROM "НормыСиМ") s
-       ON fold(p.Препарат) = fold(s."Название материала") AND s.Завод = p.Завод;
-
--- 4. Складские снапшоты: по одному значению на компонент (без размножения по строкам)
-
-CREATE TEMP TABLE UNISK AS
-SELECT 'З' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад 10 от 01.11.2026"
-UNION ALL SELECT 'А' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад А 01.11.2026"
-UNION ALL SELECT 'Б' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад Б 01.11.2026"
-UNION ALL SELECT 'В' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад В 01.11.2026"
-UNION ALL SELECT 'Г' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад Г 01.11.2026"
-UNION ALL SELECT 'Д' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад Д 01.11.2026"
-UNION ALL SELECT 'Е' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад Е 01.11.2026"
-UNION ALL SELECT 'Ж' AS Фасовщик, "Название материала", ИтогСальдо FROM "Склад Ж 01.11.2026";
-
-CREATE TEMP TABLE SK_FAS AS
-SELECT Фасовщик, "Название материала", SUM(ИтогСальдо) AS Сальдо
-FROM UNISK GROUP BY Фасовщик, "Название материала";
-
-CREATE TEMP TABLE SK_CS AS
-SELECT "Название материала", SUM(ИтогСальдо) AS Сальдо
-FROM "Склад ЦС 01.11.2026" GROUP BY "Название материала";
-
-CREATE TEMP TABLE SK_PF AS
-SELECT "Название материала", SUM(ИтогСальдо) AS Сальдо
-FROM "Склад 113 от 01.11.2026" GROUP BY "Название материала";
-
--- 5. Потребность всего по (фасовщик, компонент): один агрегат вместо самосоединений (декартова произведения)
-
-CREATE TEMP TABLE AGG_KF AS
-SELECT Отчёт, Фасовщик, Компонент, SUM(Нужно) AS Нужно_Всего, COUNT(*) AS Строк
-FROM FACT GROUP BY Отчёт, Фасовщик, Компонент;
-
--- 6. Остаток фасовщика по компоненту (одна строка на пару)
-
-CREATE TEMP TABLE DEF_KF AS
-SELECT k.Отчёт, k.Фасовщик, k.Компонент, k.Нужно_Всего, k.Строк,
-       COALESCE(sk.Сальдо, 0) AS "Склад фасовщика",
-       COALESCE(sk.Сальдо, 0) - k.Нужно_Всего AS "Остаток фасовщика"
-FROM AGG_KF k
-LEFT JOIN SK_FAS sk ON k.Фасовщик = sk.Фасовщик AND fold(k.Компонент) = fold(sk."Название материала");
-
--- 7. Общий дефицит по компоненту, склад ЦС и «Итого ЦС» (по одной строке на компонент)
-
-CREATE TEMP TABLE DEF_K AS
-SELECT Отчёт, Компонент, SUM(MIN("Остаток фасовщика", 0)) AS Дефицит_Общ
-FROM DEF_KF GROUP BY Отчёт, Компонент;
-
-CREATE TEMP TABLE CS_K AS
-SELECT d.Отчёт, d.Компонент,
-       COALESCE(cs.Сальдо, 0) AS ЦС,
-       COALESCE(cs.Сальдо, 0) + COALESCE(dk.Дефицит_Общ, 0) AS "Итого ЦС"
-FROM (SELECT DISTINCT Отчёт, Компонент FROM DEF_KF) d
-LEFT JOIN SK_CS cs ON fold(d.Компонент) = fold(cs."Название материала")
-LEFT JOIN DEF_K dk ON dk.Отчёт = d.Отчёт AND fold(dk.Компонент) = fold(d.Компонент);
-
--- 8. Знаменатель распределения: общая потребность и число строк по компоненту (для Кимбелла)
-
-CREATE TEMP TABLE AGG_K AS
-SELECT Отчёт, Компонент, SUM(Нужно) AS Нужно_Общ, COUNT(*) AS Строк_Общ
-FROM FACT GROUP BY Отчёт, Компонент;
-
--- 9. Итоговая таблица для OLAP. Зерно: Отчёт × Фасовщик × Компонент × Препарат × Месяц × Партия
-
-CREATE TEMP TABLE OLAP_ДЕФИЦИТ AS
-SELECT f.Отчёт, f.Фасовщик, f.Завод, f.Компонент, f.Препарат,
-       f.Месяц AS "Период производства", f.Партия,
-       f.Описание, f.ВМ, f.Сырье, f.Примечание, f."Норма на 1 шт.",
-       f.План, f.Поставлено AS "Поставлено ГП", f.Осталось AS "Осталось ГП",
-       f.Нужно AS "Потребность",
-       dk.Нужно_Всего AS "Потребность всего",
-       dk."Склад фасовщика", dk."Остаток фасовщика",
-       ck.ЦС AS "Остаток ЦС", ck."Итого ЦС",
-       -- Распределение по строкам (Кимбелл): доля строки в потребности компонента
-       CASE WHEN dk."Остаток фасовщика" < 0 AND dk.Нужно_Всего > 0 AND f.Нужно > 0
-            THEN dk."Остаток фасовщика" * f.Нужно / dk.Нужно_Всего
-            WHEN dk."Остаток фасовщика" < 0
-            THEN dk."Остаток фасовщика" / dk.Строк ELSE 0 END AS "Дефицит (распр.)",
-       CASE WHEN ck.ЦС IS NOT NULL AND ak.Нужно_Общ > 0 AND f.Нужно > 0
-            THEN ck.ЦС * f.Нужно / ak.Нужно_Общ
-            ELSE COALESCE(ck.ЦС, 0) / ak.Строк_Общ END AS "ЦС (распр.)",
-       CASE WHEN ck."Итого ЦС" IS NOT NULL AND ak.Нужно_Общ > 0 AND f.Нужно > 0
-            THEN ck."Итого ЦС" * f.Нужно / ak.Нужно_Общ
-            ELSE COALESCE(ck."Итого ЦС", 0) / ak.Строк_Общ END AS "Итого ЦС (распр.)"
-FROM FACT f
-LEFT JOIN DEF_KF dk ON f.Отчёт = dk.Отчёт AND f.Фасовщик = dk.Фасовщик AND fold(f.Компонент) = fold(dk.Компонент)
-LEFT JOIN CS_K ck   ON f.Отчёт = ck.Отчёт AND fold(f.Компонент) = fold(ck.Компонент)
-LEFT JOIN AGG_K ak  ON f.Отчёт = ak.Отчёт AND fold(f.Компонент) = fold(ak.Компонент);
-
-SELECT * FROM OLAP_ДЕФИЦИТ;
-```
-
-</details>
 
 ### 📅 Планировщик задач
 
 <details>
 <summary>Показать</summary>
 
-**Планировщик** — календарь для задач из канбана: каждая задача со сроком попадает на конкретный день, и рабочий день виден целиком — что запланировано, что выполнено, что просрочено.
+**Планировщик** — календарь для задач из канбана: каждая задача со сроком попадает на конкретный день, и рабочий день виден целиком — что запланировано, что выполнено, что просрочено, попытка воссоздать ту самую агенду из Emacs.
 
 * **Виды:** день, неделя, месяц. В видах недели и месяца задачи перетаскиваются между днями (drag & drop) — перенести «на завтра» или «на следующую неделю» можно одним движением.
 * **Повторения:** задачи с повторением (каждый день, будни Пн–Пт, каждую неделю, месяц, год) при выполнении автоматически переносятся на следующую дату по правилу повторения. Пример: «Оплатить счёт» каждый месяц — сделали в феврале, появилась запись на март.
@@ -343,6 +179,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 * **Диапазоны:** задача может занимать период (дата начала — дата окончания), например командировка или этап проекта; она отображается на каждом дне диапазона.
 * **Связь с канбаном:** отметка «✅ Готово» в Планировщике меняет статус задачи в канбане и наоборот — статус всегда один и тот же в обоих видах.
 * **Быстрые действия:** перенос несделанных задач на завтра одним тапом; задача без срока не попадает в календарь, но остаётся в канбане.
+Также отдельно есть добавление напоминаний, как с указанием связанной заметки, чтобы сразу в неё перейти, так и без неё.
 
 </details>
 
@@ -353,13 +190,11 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 **AI-ассистент** — встроенный чат, который отвечает на вопросы по содержимому ваших заметок. Главный принцип — локальность: индексирование и поиск работают прямо в браузере, данные не покидают устройство, офлайн-режим полностью самодостаточен.
 
-* После запуска программы первый запрос ничего не даст, он будет висеть, поэтому его нужно остановить. Дальше всё работает. Причина такого поведения неизвестна.
-
 Как это устроено:
 
 * **Индексирование:** заметки разбиваются на фрагменты, каждый фрагмент превращается в **эмбеддинг** — вектор, отражающий смысл текста. Индекс хранится в `IndexedDB` вместе с базой и переносится вместе с ней (экспорт/импорт базы, синхронизация с сервером).
-* **Семантический поиск:** вопрос пользователя тоже превращается в вектор, и по **косинусной близости** отбираются самые близкие по смыслу фрагменты заметок (топ-5). Поиск работает по смыслу, а не по совпадению слов: запрос «дефицит упаковки» найдёт заметку про «нехватку тары», даже если общих слов в них нет.
-* **Ответ:** найденные фрагменты и заметки возвращаются как результат — карточки со ссылками на источник. Генерация текста не выполняется: ответ — это найденные материалы, а не пересказ модели. Так работает retrieval-часть RAG-подхода (см. словарь) — формирование ответа из заметок целиком локально, без языковой модели.
+* **Семантический поиск:** вопрос пользователя тоже превращается в вектор, и по **косинусной близости** отбираются самые близкие по смыслу заметки, 20 заметок. Если смвсл несёт только первая или первые три к примеру, остальные - просто до заполнение по близкому контексту. Поиск работает по смыслу, а не по совпадению слов: запрос «дефицит упаковки» найдёт заметку про «нехватку тары», даже если общих слов в них нет.
+* **Ответ:** найденные фрагменты и заметки возвращаются как результат — карточки со ссылками на источник. Генерация текста не выполняется: ответ — это найденные материалы, а не пересказ модели. Так работает retrieval-часть RAG-подхода (см. словарь) — формирование ответа из заметок целиком локально, уже без языковой модели. Также добавлены контекстные временные метки, поэтому модель может понять "сегодня", "завтра", "на прошлой/этой/следующей неделе", и так далее до года.
 * **Приватность:** заметки и вопросы обрабатываются только на вашем устройстве — индексирование, поиск и формирование ответа полностью локальны, внешние сервисы не задействуются.
 
 #### О модели multilingual-e5-small
@@ -402,7 +237,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 Как это работает: на устройстве с интернетом нажмите **«Докачать всё (нужна сеть)»** — в кеш попадут свежие копии библиотек и модели, затем **«Экспортировать пакет»**. Пакет и `Compendium.html` кладутся на флешку; на новом устройстве открывается `Compendium.html`, пакет импортируется кнопкой ⬆ — и приложение полностью работает без интернета: заметки, SQL, куб, чертежи и семантический поиск по заметкам.
 
-Важно: пакет содержит только библиотеки и модель — заметки переносятся отдельно (Экспорт/Импорт базы, см. выше). При импорте пакета ассистент оживает без перезагрузки страницы. Окно пакета показывает диагностику — чего не хватает для полного офлайна (файлы модели, движок ONNX) — и умеет убирать файлы старой модели.
+Важно: пакет содержит только библиотеки и модель — заметки переносятся отдельно (Экспорт/Импорт базы, см. выше). При импорте пакета ассистент оживает без перезагрузки страницы. Окно пакета показывает диагностику — чего не хватает для полного офлайна (файлы модели, движок ONNX) — и умеет убирать файлы старой модели (если вдруг хочется поэкспериментировать с тяжёлыми моделями на мощной машине).
 
 </details>
 
@@ -446,7 +281,7 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 ### 🗄 Синхронизация по сети
 
-Файлы Compendium.html и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, есть защита от дубликатов, к ним добавляется индекс.
+Файлы Compendium.html (или index.html, как удобно, оба имени перечислены в сервере) и server.js представляют собой версию с развертыванием и синхронизацией в локальной сети например через NodeJS. Для запуска сервера, в консоли NodeJS нужно ввести > node server.js, появятся сообщения о запуске сервера. Можно указать адрес сервера в PWA с любого устройства в той же сети и синхронизироваться с базой, новые заметки с разных устройств будут добавляться при синхронизации, есть защита от дубликатов, к ним добавляется индекс. Синхронизация всегда "дельта", заметка добавлена - она переносится, заметка удалена - удаляется, а не вся база каждый раз 
 
 </details>
 
@@ -455,304 +290,137 @@ SELECT * FROM OLAP_ДЕФИЦИТ;
 
 ## English
 
-**Compendium** is a universal, cross-platform, "all-in-one" application with flexible access modes for managing data, notes, calculations, and drawings. The program combines a text editor, a lightweight Excel alternative, an SQL engine, a Kanban board, a TRIZ module, a CAD system, and an AI assistant with semantic search over your notes.
+**Compendium** is a universal cross-platform web application built on the "all-in-one" or "everything you need at hand" principle, offering flexible access for working with data, notes, calculations and drawings. The program combines a text editor, a slimmed-down Excel, an SQL engine, Kanban, a TRIZ module, a CAD system, and an AI assistant with semantic search over notes powered by the e5-small transformer model, the good old BM-25 (Best Match 25) mode, or hybrid search for refining the neural network's simple-search results.
 
-### 🌐 Concept & Accessibility
+### 🌐 Concept and Availability
 
 <details>
 <summary>Show</summary>
 
-* **True Cross-Platform:** Works online, web-offline (as a Progressive Web App - PWA), and natively from device storage (APK for Android, EXE for Windows). APK and EXE versions run in isolated web environments (WebView).
-* **Local Storage:** All data is stored on your device only — notes, the SQL database, and heavy data (cube slices, snapshots, action log, drawings, TRIZ) — in the `IndexedDB` of your browser or WebView, while small interface settings live in `localStorage`. Complete privacy — no external servers. Support for a server on a local network is available.
-* **Storage Migration:** when upgrading from earlier versions, data is automatically migrated from `localStorage` to `IndexedDB` on first launch — no manual transfer needed.
-* **Offline-First:** On the first launch, the SQL library is cached for offline use. Dashboards and Logs work offline out of the box.
-* **Data Portability:** The database file can be transferred between devices using any preferred method (e.g., via cloud storage).
+* **Full cross-platform capability:** Works online, as a web-offline (PWA) app — that is, it gets cached and afterwards requires no internet, since everything is already downloaded — and also as standalone builds from the device's disk (APK for Android and EXE for Windows) via various packagers such as "html2apk" or "html2exe". Inside the APK and EXE, their own isolated web environments (WebViews) are used.
+* **Local storage:** All data is stored only on your device — notes, the SQL database and heavy data (cube slices, snapshots, action log, drawings, TRIZ) — in your browser's `IndexedDB`, while minor interface settings go to `localStorage`. Complete privacy — no external servers. A LAN server is also supported (via Node.js, for example).
+* **Storage portability:** when upgrading from earlier versions, data from `localStorage` is automatically migrated to `IndexedDB` on the first launch — nothing needs to be moved by hand (updating from a link may require several restarts before the needed cache is picked up).
+* **Offline capability:** On the first launch, the SQL library is cached for offline work. Dashboards and the Log work offline "out of the box".
+* **Data portability:** The database file can easily be moved between devices in any convenient way (e.g., via the cloud). For cloud transfer, there is the option of using a REST API with an OAuth token for Google Drive or Yandex Disk (or both).
 
 </details>
 
 
 ---
 
-### 🛠 Key Features
+### 🛠 Main Features
 
 #### 1. Text Notes & Knowledge Base (Wiki)
 
 <details>
 <summary>Show</summary>
 
-* **Semantic Connections:** Connect notes using Wiki-links: `[[link to another note]]`.
-* **Block-Based Structure:** Text is split into movable blocks. Click and hold the 6 dots on the left (or long-press on mobile) until highlighted, then drag and drop the block to rearrange.
-* **Quick Insert Menu (`/` or `+`):** Type `/` on PC or press `+` on mobile at the start of a block to open the insertion menu (tables, dividers, styles). Features built-in search.
-* **Management:** The **"+ New Note"** button on the sidebar creates documents. The red **"Delete"** button (with confirmation) deletes notes.
-* **Export:** Supports exporting to **Word** and **TXT** files.
+* **Semantic links:** Link notes by meaning through Wiki-links: `[[link to another note]]`. When you create a link to another note, a backlink is automatically created in the other note.
+* **Block structure:** Text is divided into blocks (paragraphs). Click the 6 dots to the left of a block (or press and hold on a phone), wait for the highlight and drag the block to where you need it — onto a block whose place the moved block should take. The displaced block will take the former place of the moved one.
+* **Quick menu (`/` or the `+` button):** Press `/` on a PC or the `+` button on a phone at the start of a line to open the block insertion menu (tables, dividers, styles). Quick search within the menu is available.
+* **Management:** The **"+ New Note"** button on the sidebar creates a document. The **"Delete"** button (with confirmation) clears notes.
+* **Export:** Export to **Word** and **TXT** formats is supported.
 
 </details>
 
-#### 2. Table Notes & Lightweight Excel
+#### 2. Table Notes & Slimmed-Down Excel
 
 <details>
 <summary>Show</summary>
 
-* **Row & Column Management:** Copy/paste rows by clicking row numbers on the left. Manage columns (copy, insert left/right, clear, delete) using the arrow menu in the column header.
-* **Data Transfer (PC):** Deactivate cell text input, click and hold LMB on empty space inside the cell, and drag its content to another cell.
-* **Formulas:** Excel-like formulas are supported. Column headers represent letters (A, B, C...). Formulas are applied per cell (no range stretching), which is optimal for quick, small-scale calculations. There are also formula icons in the column headers, which allow you to apply formulas to entire columns.
-* **Excel Import/Export:** Import `.xlsx` files (the first row must contain headers). Formulas are fully preserved during import/export.
-* *Note:* To refresh formula results and auto-align column widths after importing, click the note's name in the sidebar.
+* **Row and column management:** Copy/paste rows by clicking the number on the left. Columns are managed through the filter menu (the "Arrow" button in the header).
+* **Data transfer (PC):** Deactivate cell input, press and hold the left mouse button on an empty area of a cell and drag its content into another one.
+* **Formulas:** Excel-style formulas are supported. Column headers correspond to letters (A, B, C...). Formulas are written cell by cell (no range dragging), which suits quick calculations. There are also formula icons in the column headers, and they can be used to apply formulas to entire columns.
+* **Excel Import/Export:** Uploading `.xlsx` files is supported (the first row must necessarily be headers) with formulas preserved and carried over. Import of `.CSV` files has also been added (menu behind the Excel import button).
 
 </details>
 
-#### 3. SQL Analytics (SQLite Engine)
+#### 3. SQL Analytics (SQLite engine)
 
 <details>
 <summary>Show</summary>
 
-* **Full-fledged SQL:** Apply SQL and complex CTE queries directly to table notes.
-* **Cyrillic Case Insensitivity:** Features a custom `fold()` function to overcome standard SQLite limitations.
-  * *Query Example:*
+* **Full-fledged SQL:** SQL and complex CTE queries, chains of queries with CREATE TEMP TABLE... can be applied to table notes.
+* **Case-insensitivity for Cyrillic:** A custom `fold()` function has been implemented to work around SQLite's limitations.
+  * *Sample query:*
     ```sql
-    SELECT s.Имя, s.Фамилия, w.Стаж 
-    FROM Сотрудники s 
-    LEFT JOIN "Опыт работы" w ON fold(s.Имя) = fold(w.Имя);
+    SELECT s.FirstName, s.LastName, w.Experience 
+    FROM Employees s 
+    LEFT JOIN "Work Experience" w ON fold(s.FirstName) = fold(w.FirstName);
     ```
-    *(Note: Using the fold() function impacts query execution speed due to external processing).*
-* **Persistence:** Saved queries are stored within the database. Results can be saved as a new table note or inserted as a table block into a text note.
-* **OLAP Analytics:** The **"Cube"** button in the sidebar opens the OLAP analytics menu to generate multidimensional matrices from selected tables.
+    *(Note: because of the external handler, the fold() function slows down query execution. However, the limitation can be worked around — for example, by first applying the fold() function to the needed columns in a CTE query and then using the already normalized columns.)*
+* **Persistence:** Queries are saved together with the database. The result can be exported to a new table note or embedded as a table into a text note. AI-model indexes, OLAP-cube slices and templates are also saved.
+* **OLAP analytics:** The **"Cube"** button on the sidebar opens a menu for building OLAP matrices based on the selected tables. There is a topographic highlight of values, bars filling up in cells, and the ability to add a filter or a new formula to the existing measures.
 
 </details>
 
-#### 4. Projects, Logs, and TRIZ
+#### 4. Projects, Logs and TRIZ
 
 <details>
 <summary>Show</summary>
 
-* **Kanban Board:** A simple board to monitor workflows, track tasks, and pin important data.
-* **Log (Action Journal):** Timestamps all actions (including data imports). A **Gantt Chart** is automatically plotted on the timeline from the previous event to the current time (marked by a red line). Logs can be exported.
-* **TRIZ Module:** A workspace for structuring the thinking process via ARIZ algorithms and saving inventive ideas. Requires a prior understanding of TRIZ methodology. Data can be exported to Word, TXT, or Excel (not included in the main database backup).
+* **Kanban board:** A simple board for tracking processes and tasks and recording important information.
+* **Log (Action journal):** Records all actions with timestamps (imports included). A **Gantt chart** is plotted on the timeline from the previous event up to the current time (a red line). The log can be exported.
+* **TRIZ module:** A tool for recording the thought process according to ARIZ and saving inventive ideas. Requires an understanding of the TRIZ methodology. Data is exported to Word, TXT or Excel (this section is not saved in the shared database file on export).
 
 </details>
 
-#### 5. Drawing Module (Early AutoCAD R13 Paradigm)
+#### 5. Drawing Module (Analog of AutoCAD R13)
 
 <details>
 <summary>Show</summary>
 
-* **Formats:** Drawings are saved and loaded as object coordinate sets in **JSON** or **DXF** formats. Exporting is available in **SVG** and **PNG** (with 2-unit margins from the border frame or outermost elements).
-* **PC Controls:** RMB to pan across the canvas, LMB to select objects.
-* **Mobile Controls:** The **"FRAME"** tool toggles between selection and finger panning (features a 2.5-point touch tolerance).
-* **AutoLISP-like Interpreter:** Allows defining drawings using LISP-like programming code. A preset is available via the "Example" button. Changing commands (e.g., `PLINE` to `LINE`) yields different drawing results.
-* **Properties & Styles:** The **PROPS** function modifies properties of a selected object group. The **STYLE** function sets line styles (applies to new lines or changes currently selected ones).
+* **Formats:** Drawings are saved/loaded as object coordinates in **JSON** or **DXF**. Export to **SVG** and **PNG** is available (with a 2-unit margin from the frame or the outermost elements).
+* **PC controls:** Right mouse button — panning the canvas, left mouse button — selecting objects.
+* **Smartphone controls:** The **"FRAME"** tool switches between selection mode and finger panning (finger tolerance 2.5 points).
+* **AutoLISP interpreter:** Lets you describe a drawing with code (a LISP program). A sample is available via the "Example" button in the interpreter. If you replace commands (for example, `PLINE` with `LINE`), the resulting drawing changes.
+* **Properties and Styles:** The **PROPERTIES** function changes the properties of a selected group of objects. The **STYLE** function sets the line style (for new lines or for the selected one).
 
 </details>
 
-#### 6. OLAP - Online Analytics (Cube)
+#### 6. Online OLAP Analytics (Cube)
 
 <details>
-<summary>Show description and features</summary>
+<summary>Show description and capabilities</summary>
 
-**What it is.** OLAP (Online Analytical Processing) is a classic technology for multidimensional data analysis: instead of scrolling through thousands of rows, you assemble them into a compact matrix. The rows and columns of the matrix are **dimensions** (e.g., category, month, assignee), while **measures** (sums, averages, counts) are computed inside each cell. The easiest way to think of the Cube is as an Excel pivot table built right into a note: all calculations run in your browser on the SQLite engine — no server, no internet connection.
+**What it is.** OLAP (Online Analytical Processing) is a classic multidimensional analysis technique: instead of scrolling through thousands of rows, you fold them into a compact matrix. The rows and columns of the matrix are **dimensions** (e.g., category, month, performer), while inside the cells **measures** are computed (sums, averages, counts). The easiest way to picture the cube is as Excel's "pivot table" built right into a note: all calculations run in the browser on the SQLite engine, with no server and no internet.
 
-Cube features:
+Cube capabilities:
 
-* **Source:** any table note in the database. Data can be preprocessed with an SQL query (section 3) — the query result also serves as a source.
-* **Dimensions (rows and columns):** the order of dimensions defines the hierarchy — the further left (or up), the coarser the grouping. "Breadcrumbs" are supported: collapse or expand levels on demand (drill-down).
-* **Calculated dimensions:** when adding a dimension you can pick a transformation: Year, Month (YYYY-MM), Quarter, Day, Day of week, Integer part, Bucket ×10, Bucket ×100, UPPERCASE. A date column groups by month, a numeric column groups by tens or hundreds. Headers and breadcrumbs show friendly names like "Month(Deadline)", and drill-down and slices apply the transformation automatically.
+* **Source:** any table note in the database. Before building, the data can be prepared with an SQL query (section 3) — the query result also works as a source.
+* **Dimensions (rows and columns):** the order of dimensions sets the hierarchy — the further left (or higher), the coarser the grouping. "Breadcrumbs" are supported: a level can be collapsed and expanded back (drill-down).
+* **Calculated dimensions:** when adding a dimension, a transformation is available: Year, Month (YYYY-MM), Quarter, Day, Day of week, Integer part, Bin ×10, Bin ×100, UPPERCASE. A date column is grouped by months, a numeric column — by tens and hundreds. In the header and in the breadcrumbs the name reads clearly, e.g. "Month(Deadline)", and drill-down and slicing take the transformation into account automatically.
 * **Measures (aggregations):**
-  * numeric — SUM, AVERAGE, MIN, MAX, COUNT, COUNT DISTINCT (unique values);
-  * text — LIST (all cell values comma-separated), LIST (LINES) (one value per line), FIRST and LAST (first/last value of the group in table row order). Text measures show lists, names, and comments inside cells — the report answers not only "how much" but also "what it consists of".
-* **Slices (filters):** restrict the data by column values. The cube configuration (dimensions, measures, slices, views) is saved with 💾 and restored with 📂 — favorite views switch in a single tap.
-* **Views:** raw value, % of total, % by rows, % by columns, rank, running total. Views do not apply to text measures — the cell shows the raw value.
-* **Heatmap:** numeric cells are shaded by magnitude — peaks and dips are visible without reading the numbers (text is never shaded).
-* **Top-N and sorting:** only the largest values are shown, the rest is rolled up into an "Others" row; sorting by name or by value (text measures sort alphabetically, deterministically).
-* **Tooltips:** long text values in cells (e.g., large lists) are truncated with an ellipsis; the full text is shown on hover or tap on mobile — the table never stretches.
-* **Snapshots (📸):** capture the current cube result — rows and values of all numeric measures. Up to 20 snapshots are kept. Any two can be compared (⚖️): an "A / B / Δ / Δ %" table per measure with green/red highlighting of differences. This is the basis of what-if analysis: a snapshot of the working table = "as is", a snapshot of a copy with changed parameters = "what if" — the difference is visible at once.
-* **Chart (📈):** build diagrams right from the cube — columns or lines by rows or by columns, for any numeric measure. Negative values are drawn below the zero line in red, values are labeled directly on the chart; rendered with plain SVG, no libraries.
-* **Bars (📊):** each numeric cell shows a bar proportional to the column maximum. With an honest zero line: positives extend green to the right of zero, negatives extend red to the left — signs are readable at a glance. Works on top of the heatmap and in all totals.
-* **Extras:** transpose (rows ↔ columns), formulas on top of measures, sticky header and sticky column, a view of the generated SQL query.
-* **Export:** the result is saved as a table note and exported to Excel (structure and totals preserved) — a ready-made report in two taps.
+  * numeric — SUM, AVERAGE, MINIMUM, MAXIMUM, COUNT, DISTINCT (count of unique values);
+  * text — LIST (all values of the cell, comma-separated), LIST LINE BY LINE (each value on a new line), FIRST and LAST (first/last value of the group in the table's row order). Text measures show lists, names and comments in cells — the report answers not only "how much" but also "what it consists of" (a fold of values with an aggregate function and grouping, with an immediate unfolding of that same fold so you can see what the final value is made of).
+* **Slicers (filters):** restricting the data by column values. The cube configuration (dimensions, measures, slicers, views) is saved with the 💾 button and restored via 📂 — favorite slices switch in a single tap.
+* **Views:** the value itself, % of total, % of row, % of column, rank, running total. Views do not apply to text measures — the cell shows the value itself.
+* **Heat map:** numeric cells are tinted by magnitude — peaks and dips are visible without reading the numbers (text is not affected).
+* **Top-N and sorting:** only the largest values are shown, the rest collapses into an "Others" row; sorting by name or by magnitude (text measures are sorted alphabetically, deterministically).
+* **Tooltips:** long text values in cells (e.g., large lists) are truncated with an ellipsis; the full text is shown on hover or with a long tap on a phone — the table does not stretch, and you can "dive into" the modal list and scroll through it.
+* **Snapshots (📸):** they fix the cube's result at the current moment — the rows and values of all numeric measures. Up to 20 snapshots are stored. Two snapshots can be compared (⚖️): an "A / B / Δ / Δ %" table for each measure, with discrepancies highlighted green/red. This is the basis of what-if analysis: a snapshot of the working table = "as is", a snapshot of a copy with changed parameters = "what if" — the difference is visible right away.
+* **Chart (📈):** build diagrams straight from the cube — columns or lines by rows or by columns, with any numeric measure selectable. Negative values are drawn below the zero line in red, values are labeled right on the diagram; rendering is done in pure SVG with no libraries.
+* **Bars (📊):** each numeric cell gets a bar proportional to its share of the column's maximum. With an honest zero line: positives are green to the right of zero, negatives are red to the left, so signs are distinguishable at a glance. Works on top of the heat map and in all totals.
+* **Extras:** transposition (rows ↔ columns), formulas over measures, pinned header and column, viewing the generated SQL query.
+* **Export:** the result is saved into a table note and into Excel (with structure and totals preserved) — a ready report in a couple of taps. For line-by-line lists obtained via GROUP_CONCAT in table-note headers, there is a "Wrap text" checkbox (use the same option in Excel as well).
 
 </details>
 
-<details>
-<summary>Example SQL: a sequence of queries for the cube (packing shortages, November 2026)</summary>
 
-```sql
--- 1. Receipts of finished products: all packers in one table
-
-CREATE TEMP TABLE GP_ALL AS
-SELECT 'Z' AS Packer, 10 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP Receipts Z November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'A' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP A Receipts November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'B' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP B Receipts November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'V' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP Incoming V November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'G' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP Incoming G November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'D' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP Receipts D November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'E' AS Packer, 30 AS Plant, Product, Batch, SUM(Quantity) AS TotalQuantity FROM "GP Receipts E November 2026" GROUP BY Product, Batch
-UNION ALL
-SELECT 'Zh' AS Packer, 30 AS Plant, Drug, Batch, SUM(Amount) AS TotalAmount FROM "GP Receipts Zh November 2026" GROUP BY Drug, Batch;
-
--- 2. Plans for all packers in one table, deducting the supplied GP
-
-CREATE TEMP TABLE PLAN_ALL AS
-SELECT 'Z' AS Packer, 10 AS Plant, s.Product, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.Amount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.Amount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan Z November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'Z' AND fold(s.Drug) = fold(g.Drug) AND s.Month = g.Party
-UNION ALL
-SELECT 'A' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan A November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'A' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Party
-UNION ALL
-SELECT 'B' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan B November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'B' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Party
-UNION ALL
-SELECT 'V' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan V November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'V' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Party
-UNION ALL
-SELECT 'G' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan G November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'G' AND fold(s.Product) = fold(g.Product) AND s.Batch = g.Party
-UNION ALL
-SELECT 'D' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.RawMaterial, s.Note
-FROM "Plan D November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'D' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Party
-UNION ALL
-SELECT 'E' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan E November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'E' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Party
-UNION ALL
-SELECT 'Zh' AS Packer, 30 AS Plant, s.Drug, s.Quantity AS Plan, s.Batch, s.Month, COALESCE(g.SumAmount, 0) AS Delivered, COALESCE(s.Quantity, 0) - COALESCE(g.SumAmount, 0) AS Remaining, s.VM, s.Raw Material, s.Note
-FROM "Plan Zh November 2026" s
-LEFT JOIN GP_ALL g ON g.Packer = 'Zh' AND fold(s.Drug) = fold(g.Drug) AND s.Batch = g.Batch;
-
--- 3. Fact: plan × norms. Rows without a found norm are NOT lost (norm 0, note)
-
-CREATE TEMP TABLE FACT AS
-SELECT IIF(p.Packer = 'Z', 'Report Z', 'Main') AS Report
-       p.Packer, p. Factory, p. Preparation, p. Month, p. Batch, p. Plan, p. Delivered, p.Left,
-       COALESCE(s.ShortTextOfObject, '(no norm found)') AS Component,
-       COALESCE(s."Norm per 1 pc", 0) AS "Norm per 1 pc",
-       IIF(COALESCE(p.Left, 0) > 0, COALESCE(p.Left, 0) * COALESCE(s."Norm per 1 pc", 0), 0) AS Needed
-       p.VM, p.Raw Material, p.Note,
-       (SELECT w.Description FROM "Preparations - description of type and purpose of use" w
-         WHERE fold(p.Preparation) LIKE fold('%' || w.NameOfPreparation || '%') LIMIT 1) AS Description
-FROM PLAN_ALL p
-LEFT JOIN (SELECT DISTINCT Factory, "Material Name", Short Text of Object, "Standard per 1 unit" FROM "Standards for SI") s
-       ON fold(p.Drug) = fold(s."Material Name") AND s.Factory = p.Factory;
-
--- 4. Warehouse snapshots: one value per component (without line‑by‑line replication)
-
-CREATE TEMP TABLE UNISK AS
-SELECT 'Z' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse 10 dated 11/01/2026"
-UNION ALL SELECT 'A' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse A 11/01/2026"
-UNION ALL SELECT 'B' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse B 11/01/2026"
-UNION ALL SELECT 'V' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse V 11/01/2026"
-UNION ALL SELECT 'G' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse G 11/01/2026"
-UNION ALL SELECT 'D' AS Packer, "Name of material", TotaLsaldo FROM "Warehouse D 11/01/2026"
-UNION ALL SELECT 'E' AS Packer, "Material name", Total amount FROM "Warehouse E 11/01/2026"
-UNION ALL SELECT 'Zh' AS Packer, "Material name", Total amount FROM "Warehouse Zh 11/01/2026";
-
-CREATE TEMP TABLE SK_FAS AS
-SELECT Packer, "Material Name", SUM(TotalBalance) AS Balance
-FROM UNISK GROUP BY Packer, "Material Name";
-
-CREATE TEMP TABLE SK_CS AS
-SELECT "Material Name", SUM(TotalBalance) AS Balance
-FROM "CS Warehouse 01.11.2026" GROUP BY "Material Name";
-
--- Warehouse 113 is for semi-finished products, but it is not used any further here
-
-CREATE TEMP TABLE SK_PF AS
-SELECT "Material Name", SUM(TotalBalance) AS Balance
-FROM "Warehouse 113 dated 01.11.2026" GROUP BY "Material Name";
-
--- 5. Total requirement by (packer, component): one aggregate instead of self-joins (Cartesian product)
-
-CREATE TEMP TABLE AGG_KF AS
-SELECT Report, Packer, Component, SUM(Need) AS Need_Total, COUNT(*) AS Rows
-FROM FACT GROUP BY Report, Packer, Component;
-
--- 6. Packer balance by component (one row per pair)
-
-CREATE TEMP TABLE DEF_KF AS
-SELECT k.Report, k.Packer, k.Component, k.Need_Total, k.Lines,
-       COALESCE(sk.Balance, 0) AS "Packer warehouse",
-       COALESCE(sk.Balance, 0) - k.Need_Total AS "Packer Balance"
-FROM AGG_KF k
-LEFT JOIN SK_FAS sk ON k.Packer = sk.Packer AND fold(k.Component) = fold(sk."Material Name");
-
--- 7. Total deficit by component, CS warehouse, and "CS Total" (one row per component)
-
-CREATE TEMP TABLE DEF_K AS
-SELECT Report, Component, SUM(MIN("Filler Balance", 0)) AS Deficit_Total
-FROM DEF_KF GROUP BY Report, Component;
-
-CREATE TEMP TABLE CS_K AS
-SELECT d.Report, d.Component,
-       COALESCE(cs.Balance, 0) AS CS,
-       COALESCE(cs.Balance, 0) + COALESCE(dk.Deficit_Obsh, 0) AS "Total CS"
-FROM (SELECT DISTINCT Report, Component FROM DEF_KF) d
-LEFT JOIN SK_CS cs ON fold(d.Component) = fold(cs."Material Name")
-LEFT JOIN DEF_K dk ON dk.Report = d.Report AND fold(dk.Component) = fold(d.Component);
-
--- 8. Denominator of the distribution: total demand and the number of rows per component (for Kimbell)
-
-CREATE TEMP TABLE AGG_K AS
-SELECT Report, Component, SUM(Need) AS Need_Total, COUNT(*) AS Lines_Total
-FROM FACT GROUP BY Report, Component;
-
--- 9. Final table for OLAP. Grain: Report × Packer × Component × Drug × Month × Batch
-
--- CS here stands for central warehouse
-
-CREATE TEMP TABLE OLAP_DEFICIT AS
-SELECT f.Report, f.Packer, f.Factory, f.Component, f.Drug,
-       f.Month AS “Production Period”, f. Batch
-       f.Description, f.VM, f.Raw materials, f.Note, f."Norm per 1 unit",
-       f.Plan, f.Delivered AS "Delivered finished product", f.Remaining AS "Remaining finished product",
-       f.Need AS "Requirement",
-       dk.Need_Total AS "Total requirement",
-       dk."Packer's warehouse", dk."Packer's Remainder",
-       ck.CS AS "CS Remainder", ck."Total CS",
-       -- Distribution by lines (Kimbell): the share of the line in the component's requirement
-       CASE WHEN dk."Packer's Remainder" < 0 AND dk.Required_Total > 0 AND f.Required > 0
-            THEN dk."Packer's Remainder" * f.Required / dk.Required_Total
-            WHEN dk.“Packer’s Remainder” < 0
-            THEN dk.“Packer’s Remainder” / dk.Rows ELSE 0 END AS “Deficit (distribution)”,
-       CASE WHEN ck.CS IS NOT NULL AND ak.Need_Total > 0 AND f.Need > 0
-            THEN ck.CS * f.Need / ak.Need_Total
-            ELSE COALESCE(ck.CS, 0) / ak.Строк_Общ END AS "CS (distrib.)",
-       CASE WHEN ck."Total CS" IS NOT NULL AND ak.Need_Total > 0 AND f.Need > 0
-            THEN ck."Total CS" * f.Need / ak.Need_Total
-            ELSE COALESCE(ck."Total CS", 0) / ak.Rows_Total END AS "Total CS (distrib.)"
-FROM FACT f
-LEFT JOIN DEF_KF dk ON f.Report = dk.Report AND f.Packer = dk.Packer AND fold(f.Component) = fold(dk.Component)
-LEFT JOIN CS_K ck   ON f.Report = ck.Report AND fold(f.Component) = fold(ck.Component)
-LEFT JOIN AGG_K ak ON f.Report = ak.Report AND fold(f.Component) = fold(ak.Component);
-
-SELECT * FROM OLAP_DEFICIT;
-```
-
-</details>
-
-### 📅 Task Scheduler
+### 📅 Task Planner
 
 <details>
 <summary>Show</summary>
 
-**The Scheduler** is a calendar view for kanban tasks: every task with a due date lands on a specific day, so a working day is visible as a whole — what is planned, what is done, and what is overdue.
+The **Planner** is a calendar for tasks from the Kanban board: every task with a due date lands on a specific day, and the whole workday is visible — what is scheduled, what is done, what is overdue; an attempt to recreate that same agenda from Emacs.
 
-* **Views:** day, week, month. In week and month views tasks are dragged between days (drag & drop) — rescheduling to "tomorrow" or "next week" takes a single motion.
-* **Recurrence:** recurring tasks (every day, weekdays Mon–Fri, weekly, monthly, yearly) automatically move to the next date when completed. Example: "Pay the invoice" monthly — done in February, an entry appears in March.
-* **Overdue:** tasks with a past date and an unclosed status are highlighted in a separate list — nothing gets lost.
-* **Ranges:** a task can span a period (start date — end date), such as a business trip or project phase; it is shown on each day of the range.
-* **Kanban sync:** marking "✅ Done" in the Scheduler changes the task status in the kanban and vice versa — the status is always the same in both views.
-* **Quick actions:** carry unfinished tasks over to tomorrow in a single tap; a task without a due date stays in the kanban and does not appear in the calendar.
+* **Views:** day, week, month. In the week and month views, tasks are dragged between days (drag & drop) — moving one "to tomorrow" or "to next week" takes a single gesture.
+* **Recurrence:** tasks with a repeat rule (daily, weekdays Mon–Fri, weekly, monthly, yearly) automatically move to the next date according to the rule when completed. Example: "Pay the bill" every month — done in February, an entry appears for March.
+* **Overdue:** tasks with a past date and an open status are highlighted in a separate list — nothing gets lost.
+* **Ranges:** a task can span a period (start date — end date), e.g., a business trip or a project phase; it is displayed on every day of the range.
+* **Kanban link:** the "✅ Done" mark in the Planner changes the task status on the board and vice versa — the status is always the same in both views.
+* **Quick actions:** move unfinished tasks to tomorrow with one tap; a task without a due date does not enter the calendar but stays on the board.
+Separately, you can also add reminders, both with a linked note (to jump straight to it) and without one.
 
 </details>
 
@@ -761,101 +429,99 @@ SELECT * FROM OLAP_DEFICIT;
 <details>
 <summary>Show</summary>
 
-The **AI Assistant** is a built-in chat that answers questions based on the content of your notes. The guiding principle is locality: indexing and search run right in the browser, your data never leaves the device, and offline mode is fully self-sufficient.
-
-* After launching the program, the first request will yield no result and will simply hang, so it needs to be stopped. Everything works fine thereafter. The reason for this behavior is unknown.
+The **AI Assistant** is a built-in chat that answers questions about the contents of your notes. The core principle is locality: indexing and search run right in the browser, the data never leaves the device, and offline mode is fully self-sufficient.
 
 How it works:
 
-* **Indexing:** notes are split into fragments, and each fragment is turned into an **embedding** — a vector that reflects the meaning of the text. The index is stored in `IndexedDB` together with the database and travels with it (database export/import, server synchronization).
-* **Semantic search:** the user's question is also converted into a vector, and the most semantically similar note fragments are selected by **cosine similarity** (top-5). Search works by meaning, not by word matching: a query like "packaging shortage" will find a note about "lack of containers" even if the words don't match.
-* **Answer:** the found fragments and notes are returned as the result — cards with links to the source. No text generation is performed: the answer is the found material itself rather than a model-generated summary. This is the retrieval half of the RAG approach (see the glossary) — answer composition from your notes runs entirely locally, without a language model.
-* **Privacy:** notes and queries are processed only on your device — indexing, search, and answer composition are fully local, with no external services involved.
+* **Indexing:** notes are split into fragments, and each fragment is turned into an **embedding** — a vector reflecting the meaning of the text. The index is stored in `IndexedDB` together with the database and travels with it (database export/import, server synchronization).
+* **Semantic search:** the user's question is also turned into a vector, and by **cosine similarity** the notes closest in meaning are selected — 20 notes. If the meaning is carried by only the first one or the first three, say, the rest is simply padding filled in by close context. The search works by meaning, not by word match: the query "packaging shortage" will find a note about "container shortfall" even if the two share no common words.
+* **Answer:** the found fragments and notes are returned as the result — cards with links to the source. No text generation is performed: the answer is the retrieved material, not a model's retelling. This is the retrieval part of the RAG approach (see the glossary) — composing the answer from notes happens entirely locally, already without a language model. Contextual timestamps have also been added, so the model can understand "today", "tomorrow", "last/this/next week", and so on up to a year.
+* **Privacy:** notes and questions are processed only on your device — indexing, search and answer composition are fully local, no external services are involved.
 
 #### About the multilingual-e5-small model
 
-Semantic search is powered by **multilingual-e5-small** — a compact text embedding model by Microsoft Research (`intfloat/multilingual-e5-small` repository, MIT license).
+The meaning-based search is powered by **multilingual-e5-small** — a compact text-embedding model from Microsoft Research (repository `intfloat/multilingual-e5-small`, MIT license).
 
-* **Architecture:** an encoder based on **XLM-RoBERTa** — the multilingual version of RoBERTa, pretrained on the CC-100 corpus (~2.5 TB of text) in 100 languages. multilingual-e5-small has 12 transformer layers, a hidden size of 384 (the output embedding is 384-dimensional), 12 attention heads, a ~250K token vocabulary, a 512-token context window, and roughly 118M parameters (~224 MB of weights).
+* **Architecture:** an encoder based on **XLM-RoBERTa** — the multilingual version of RoBERTa, trained on the CC-100 corpus (about 2.5 TB of text) covering 100 languages. Multilingual-e5-small has 12 transformer layers, a hidden size of 384 (the final vector is 384-dimensional as well), 12 attention heads, a vocabulary of ~250 thousand tokens, a context of up to 512 tokens, and about 118 million parameters (~224 MB of weights).
 * **Training (two stages):**
-  1. *Contrastive pre-training with weak supervision* — on ~5 billion automatically collected text pairs (mC4, CC News, NLLB translation pairs, Wikipedia, Reddit, S2ORC, StackExchange, etc.). The goal is to pull vectors of semantically similar texts together and push dissimilar ones apart (the InfoNCE contrastive loss).
-  2. *Supervised fine-tuning* — on labeled retrieval datasets (MS MARCO), NLI, and other tasks.
-* **Languages:** about 100, including Russian and English; low-resource languages may perform worse (the model shares its capacity across languages).
-* **Usage details:** the input text is prefixed — `query: ` for the query, `passage: ` for documents; the output vectors are normalized and compared via cosine similarity. Due to the low training temperature, similarity scores typically fall in the 0.7–1.0 range — what matters is the relative ranking of results, not the absolute values.
-* **In Compendium:** the model runs right in the browser in ONNX format (via ONNX Runtime Web), so embeddings are computed fully offline — no external services, no Python installation required.
+  1. *Contrastive pre-training with "weak supervision"* — on about 5 billion automatically collected text pairs (mC4, CC News, translated NLLB pairs, Wikipedia, Reddit, S2ORC, StackExchange, etc.). The goal is to bring vectors of texts with similar meanings closer together and push distant ones apart (the InfoNCE contrastive loss function).
+  2. *Fine-tuning on labeled data* — retrieval datasets (MS MARCO), NLI and other tasks.
+* **Languages:** about 100, including Russian and English; rarer languages may perform worse (the model splits its capacity between languages).
+* **Usage nuances:** the input text is marked with a prefix — `query: ` for the question, `passage: ` for documents; the resulting vectors are normalized, and comparison is done by cosine similarity. Because of the low temperature during training, similarity values usually fall in the 0.7–1.0 range — the ranking order of results matters, not the absolute values.
+* **In Compendium:** the model runs right in the browser in ONNX format (via ONNX Runtime Web), so embeddings are computed offline, with no external services and no Python installation.
 
 </details>
 
-### 📦 Offline Package & Data Transfer
+### 📦 Offline Package and Data Transfer
 
 <details>
 <summary>Show</summary>
 
-**Database export** (the **"Export"** button on the sidebar) creates a `zettelkasten-YYYY-MM-DD.json` file with all the application's content:
+**Database export** (the **"Export"** button on the sidebar) creates a `zettelkasten-YYYY-MM-DD.json` file with the entire contents of the application:
 
-* **Notes** — all text and table notes: with SQL database data, formulas, and column headers;
+* **Notes** — all text and table notes: together with SQL-database data, formulas and column headers;
 * **SQL queries** — saved queries and the last entered query text;
-* **Dashboards and cube** — dashboard templates, OLAP scenarios, cube snapshots, and snapshot comparison results;
+* **Dashboards and cube** — dashboard templates, OLAP scenarios, cube snapshots and snapshot-comparison results;
 * **Drawing** — the current state of the CAD module;
 * **Reminders and note templates**;
-* **AI assistant embedding index** (`aiCache`) — if the index is already built, it travels inside the database file: on a new device, semantic search works right away, with no re-indexing of notes.
+* **The AI assistant's embedding index** (`aiCache`) — if the index has already been built, it rides inside the database file: on a new device, semantic search will work right away, with no re-indexing of notes.
 
-The **"Import"** button restores the notes and everything listed above from the database file, including the embedding cache. The file can be carried on a flash drive or via cloud storage — after import, the app works offline with the full data. Note: the TRIZ module is not included in the database export — export it separately to Word/TXT/Excel.
+The **"Import"** button restores from the file the notes and everything listed above, including the embedding cache. The file is carried on a flash drive or through the cloud — after import, the application works with the full data offline. Note: the TRIZ section is not saved in the database export — export it separately to Word/TXT/Excel.
 
-**Separate search index transfer** — the AI assistant header has ⬇ and ⬆ buttons: the embedding cache is saved to a `compendium-ai-cache.json` file and imported back (for example, to move or refresh the index on another device without a full database export). The ⇅ button syncs the cache with the local network server.
+**Transferring the search index separately** — in the AI assistant's header there are ⬇ and ⬆ buttons: the embedding cache is saved to a `compendium-ai-cache.json` file and imported back (e.g., to move or refresh the index on another device without a full database export). The ⇅ button syncs the cache with a LAN server.
 
-**Offline package (📦 button)** — a single `compendium-offline-YYYY-MM-DD.pkg` file with all the app's offline caches:
+**Offline package (the 📦 button)** — a single `compendium-offline-YYYY-MM-DD.pkg` file with all the application's offline caches:
 
-* **Libraries** — SQL.js (SQL engine), xlsx (Excel import/export), transformers.js (the embedding module);
-* **ONNX Runtime** — the browser-side neural network runtime (`.mjs` and `.wasm` files);
-* **multilingual-e5-small model files** — so embeddings are computed right on the device.
+* **Libraries** — SQL.js (SQL engine), xlsx (Excel import/export), transformers.js (the embeddings module);
+* **ONNX Runtime** — the browser-side neural network execution engine (`.mjs` and `.wasm` files);
+* **The multilingual-e5-small model files** — so that embeddings are computed right on the device.
 
-How it works: on a device with internet, press **"Fetch all now (internet)"** — the cache picks up fresh copies of the libraries and the model, then press **"Export package"**. Put the package and `Compendium.html` on a flash drive; on the new device, open `Compendium.html` and import the package with the ⬆ button — the app then runs fully offline: notes, SQL, the cube, drawings, and semantic search over your notes.
+How it works: on a device with internet, press **"Download everything (network required)"** — fresh copies of the libraries and the model land in the cache, then press **"Export package"**. The package and `Compendium.html` go onto a flash drive; on the new device, open `Compendium.html`, import the package with the ⬆ button — and the application works fully without internet: notes, SQL, cube, drawings and semantic search over notes.
 
-Important: the package contains only the libraries and the model — notes are transferred separately (database Export/Import, see above). After the package import, the assistant revives without a page reload. The package window shows diagnostics of what is missing for a full offline experience (model files, the ONNX engine) and can clean up old-model files.
+Important: the package contains only the libraries and the model — notes are transferred separately (database Export/Import, see above). When the package is imported, the assistant comes alive without a page reload. The package window shows diagnostics — what is still missing for full offline operation (model files, the ONNX engine) — and can remove files of an old model (in case you want to experiment with heavier models on a powerful machine).
 
 </details>
 
-### 📖 Glossary of Terms
+### 📖 Glossary
 
 <details>
 <summary>Show</summary>
 
-* **SQL** (Structured Query Language) — the standard language for talking to databases: selecting, filtering, grouping, and joining tables. Example: `SELECT Name FROM Employees WHERE Experience > 5`.
-* **SQLite** — a compact embedded database: an entire DBMS in a single file, no separate server required. In Compendium it runs inside the browser (via the SQL.js library), so queries execute fully offline.
-* **CTE** (Common Table Expression) — a "temporary table" inside a query (`WITH x AS (...)`); it breaks a complex query into readable steps. The examples below use a whole chain of such steps (`CREATE TEMP TABLE`).
-* **JOIN** — combining two tables on a shared column. LEFT JOIN keeps all rows of the left table even when no match exists in the right one (gaps are filled with empty values).
-* **fold()** — a Compendium-specific function for case-insensitive text comparison, including Cyrillic (SQLite has no built-in equivalent).
-* **OLAP** (Online Analytical Processing) — multidimensional data analysis: rolling rows up into a matrix across dimensions and measures. In everyday terms — a "pivot table".
-* **Dimension** — the column data is grouped by (who, where, when). **Measure** — what is computed inside each cell (a number or a list). **Aggregation** — the way values are rolled up (sum, average, count, etc.).
-* **Drill-down** — moving from coarse grouping to detail: from "yearly total" to months, from months to individual rows.
-* **Slice** — a filter restricting the data (e.g., only "Done" status, only 2026).
-* **Cube snapshot** — a captured cube result (rows and measure values) at the moment of capture. Snapshots can be compared against each other, showing how the data has changed.
-* **What-if analysis** — "what if" scenario analysis: the data is copied, parameters are changed in the copy, and the difference in results is compared against the baseline (e.g., via cube snapshots).
-* **Kanban** — a task board with status columns ("To do", "In progress", "Done"); a visual work-management method.
-* **TRIZ** — Theory of Inventive Problem Solving (Genrich Altshuller); **ARIZ** — Algorithm for Inventive Problem Solving, its step-by-step methodology.
-* **CAD** (Computer-Aided Design) — computer-aided drafting systems (AutoCAD and similar). **DXF** — an interchange format for drawings; **SVG** — vector graphics (stays crisp at any zoom); **PNG** — a raster image.
-* **AutoLISP** — the scripting language of AutoCAD; in Compendium drawings can be described with a similar LISP-like code.
-* **PWA** (Progressive Web App) — a web application that installs on a device like a regular app and works offline.
-* **WebView** — an "embedded browser" inside a mobile or desktop application; APK/EXE builds run inside it.
-* **localStorage** — the browser's built-in storage: data stays on your device, not on a server.
-* **Node.js** — a runtime for JavaScript outside the browser; the `server.js` file starts the local sync server.
+* **SQL** (Structured Query Language) — the standard language for talking to databases: selection, filtering, grouping, joining tables. Example: `SELECT Name FROM Employees WHERE Experience > 5`.
+* **SQLite** — a compact embedded database: a whole DBMS in a single file, with no separate server. In Singularity it runs right in the browser (via the SQL.js library), so queries execute offline.
+* **CTE** (Common Table Expression) — a "temporary table" inside a query (`WITH x AS (...)`): it lets you break a complex query into readable steps. The examples below use a whole chain of such steps (`CREATE TEMP TABLE`).
+* **JOIN** — joining two tables by a shared column. LEFT JOIN takes all rows of the left table even if no match is found in the right one (gaps are filled with empty values).
+* **fold()** — Singularity's own function for case-insensitive text comparison, including Cyrillic (SQLite has no built-in equivalent for that).
+* **OLAP** (Online Analytical Processing) — multidimensional data analysis: folding rows into a matrix by dimensions and measures. In everyday practice — a "pivot table".
+* **Dimension** — the column the data is grouped by (who, where, when). **Measure** — what is computed inside each cell (a number or a list). **Aggregation** — the way of folding (sum, average, count, etc.).
+* **Drill-down** — moving from coarse grouping to detail: from "total for the year" to months, from months to specific rows.
+* **Slicer** — a filter restricting the data (e.g., only the "Done" status and only 2026).
+* **Cube snapshot** — the cube-building result (rows and measure values) fixed at the moment of capture. Snapshots are compared with each other and show how the data has changed.
+* **What-if analysis** — the "what if" analysis: the data is copied, parameters are changed in the copy, and the difference in results is compared with the baseline variant (e.g., via cube snapshots).
+* **Kanban** — a task board with status columns ("To do", "In progress", "Done"); a method of visual work management.
+* **TRIZ** — Theory of Inventive Problem Solving (G. S. Altshuller); **ARIZ** — Algorithm of Inventive Problem Solving, its step-by-step methodology.
+* **CAD** (Computer-Aided Design) — automated drafting systems (AutoCAD and the like). **DXF** — the exchange format for drawings; **SVG** — vector graphics (a drawing keeps its sharpness at any zoom); **PNG** — a raster image.
+* **AutoLISP** — the AutoCAD scripting language; in Singularity, drawings can be described with similar LISP-like code.
+* **PWA** (Progressive Web App) — a web application that installs on the device like a regular app and can work offline.
+* **WebView** — an "embedded browser" inside a mobile or desktop application: APK/EXE builds run in it.
+* **localStorage** — the browser's built-in storage: the data sits on your device, not on a server.
+* **Node.js** — an environment for running JavaScript outside the browser; the `server.js` file brings up a local sync server.
 * **Gantt chart** — horizontal bars on a time axis showing the duration and sequence of stages.
-* **JSON** — a universal text format for exchanging data, readable by both humans and programs.
-* **Embedding (vector)** — a numeric representation of text meaning: a fragment becomes a vector (e.g., 384 numbers long), and semantically similar texts get similar vectors.
-* **Cosine similarity** — a measure of vector similarity: the angle between them (1 — same meaning, 0 — unrelated). Semantic search in the AI assistant is built on it.
-* **Semantic search** — search by meaning through embeddings, as opposed to classic keyword search: matching words are not required.
-* **multilingual-e5-small** — an embedding model by Microsoft Research (MIT): 118M parameters, 384-dimensional vectors, ~100 languages including Russian; see the "AI Assistant" section.
-* **XLM-RoBERTa** — the multilingual version of the RoBERTa model (trained on the CC-100 corpus in 100 languages); the architectural basis of multilingual-e5-small.
-* **query/passage prefixes** — service labels the E5 model requires before input text: `query: ` for the query, `passage: ` for the document.
-* **ONNX / ONNX Runtime Web** — a format and runtime for executing neural network models in the browser; this is what lets the model run offline right on the device.
-* **RAG** (Retrieval-Augmented Generation) — a "retrieval + answer composition" scheme: the system finds relevant note fragments and builds the answer from them. In Compendium this runs entirely on the device, without a language model.
-* **LLM** (Large Language Model) — a large language model: a generative neural network that composes coherent text. Not required for Compendium: the assistant assembles its answer from the retrieved fragments locally.
+* **JSON** — a universal text format for exchanging data, equally readable by humans and programs.
+* **Embedding (vector)** — a numeric representation of a text's meaning: a fragment is turned into a vector (e.g., 384 numbers long), and texts close in meaning get close vectors.
+* **Cosine similarity** — a measure of vector closeness: the angle between them (1 — same meaning, 0 — unrelated). Semantic search in the AI assistant is built on it.
+* **Semantic search** — meaning-based search via embeddings, as opposed to classic keyword search: word matches are not required.
+* **multilingual-e5-small** — an embedding model from Microsoft Research (MIT): 118 million parameters, 384-dimensional vectors, ~100 languages including Russian; see the "AI Assistant" section.
+* **XLM-RoBERTa** — the multilingual version of the RoBERTa model (trained on the CC-100 corpus in 100 languages); the basis of the multilingual-e5-small architecture.
+* **query/passage prefixes** — service labels the E5 model requires before the text: `query: ` for the question, `passage: ` for the document.
+* **ONNX / ONNX Runtime Web** — the format and execution environment for neural network models in the browser; thanks to them, the model works offline right on the device.
+* **RAG** (Retrieval-Augmented Generation) — the "retrieval + answer composition" scheme: the system finds relevant note fragments and assembles an answer from them. In Compendium this works entirely on the device, without a language model.
+* **LLM** (Large Language Model) — a large language model: a generative neural network producing coherent text. Not required for Compendium — the assistant's answer is assembled locally from the retrieved fragments.
 
 </details>
 
-### 🗄 Network Sync
+### 🗄 Network Synchronization
 
-The files `Compendium.html` and `server.js` constitute a version designed for deployment and synchronization over a local network using Node.js. To start the server, enter `node server.js` in the Node.js console; you will then see messages confirming that the server has started. You can point the PWA—accessed from any device on the network—to the server's address to synchronize with the database. New notes added from various devices will be incorporated during synchronization; the system includes duplicate protection, which assigns an index to entries to prevent redundancy.
+The Compendium.html files (or index.html, whichever you prefer — both names are listed in the server) and server.js constitute the version with deployment and synchronization over a local network, e.g., via NodeJS. To start the server, type > node server.js in the NodeJS console, and startup messages will appear. The server address can be specified in the PWA from any device on the same network, and you can synchronize with the database; new notes from different devices are added upon synchronization, with duplicate protection — an index is appended to them. Synchronization is always "delta": a note added — it is transferred, a note deleted — it is removed, rather than the whole database each time.
 
 </details>
