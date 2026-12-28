@@ -1022,7 +1022,12 @@ function applyDeviceMode() {
   if (deviceMode === 'mobile' && mobCSS.length) {
     devForcedStyle = document.createElement('style');
     devForcedStyle.id = 'device-mode-css';
-    devForcedStyle.textContent = mobCSS.join('\n');
+    //FIX(devmob1): мобильные media-правила «вытаскиваются» из своих media-условий и действуют на всю ширину окна.
+    // Из-за этого правило #main-content { max-width: 720px } (нужное только на узких экранах) зажимало
+    // область заметки в 720px при принудительном мобильном режиме на ПК. Снимаем ограничение явно.
+    devForcedStyle.textContent = mobCSS.join('\n')
+      + '\n/*FIX(devmob1): в принудительном мобильном режиме контент тянется на всю ширину окна*/\n'
+      + '#main-content { max-width: none !important; }\n';
     document.head.appendChild(devForcedStyle);
   }
   var vp = document.querySelector('meta[name="viewport"]');
@@ -1378,6 +1383,8 @@ try { applyDeviceMode(); } catch(e) {}
       <textarea id="sql-input" placeholder="SELECT * FROM ..."></textarea>
       <div class="sql-actions" style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
         <button id="btn-run-sql" class="btn-primary">▶ Выполнить</button>
+        <button id="btn-sql-plan" class="btn-secondary">🔬 План</button>
+        <button id="btn-sql-stop" class="btn-secondary" style="display:none;">⏹ Стоп</button>
         <button id="btn-sql-example" class="btn-secondary">🔗 JOIN пример</button>
         <button id="btn-chain-example" class="btn-secondary">⛓ Цепочка пример</button>
         <button id="btn-save-query" class="btn-secondary">💾 Запрос</button>
@@ -5311,6 +5318,7 @@ function sqlErrorWithLine(sqlText, msg) {
 }
 /*FIX(sqlmodal1): после успешного запроса — показать кнопку «Результат» и открыть окно результата*/
 function sqlShowResultAfterRun() {
+  sqlRunUiClear();
   var err = document.getElementById('sql-error-msg');
   if (err) { err.style.display = 'none'; err.textContent = ''; }
   var btnR = document.getElementById('btn-sql-result-open');
@@ -5322,6 +5330,7 @@ function sqlShowResultAfterRun() {
   openSqlResultModal(false);
 }
 function sqlShowErrorInModal(msg) {
+  sqlRunUiClear();
   var err = document.getElementById('sql-error-msg');
   if (err) { err.textContent = 'Ошибка: ' + msg; err.style.display = ''; }
   var btnR = document.getElementById('btn-sql-result-open');
@@ -5637,6 +5646,28 @@ function sqlNormText(v) {
   return s.trim();
 }
 
+/*FIX(sqlidx1): автоиндексы по ключевым колонкам (id, код, ключ, номер и т.п.) после загрузки данных — без них JOIN и рекурсивные CTE на 10k+ строк делают полный скан на каждый шаг и работают за O(N^2)*/
+function _sqlColIsKey(c) {
+  var s = String(c === null || c === undefined ? '' : c).trim().toLowerCase();
+  if (!s) return false;
+  return /^(id|код|key|ключ|номер|no|num|sku|артикул|parent|родитель|ref|ссылка|uuid|guid)([_\s\-.]|$)/.test(s) || /(^|[_\s\-.])(id|код|key|ключ|номер|no|num|sku|артикул|parent|родитель|ref|ссылка|uuid|guid)$/.test(s);
+}
+function _sqlSanIdent(s) {
+  var r = String(s === null || s === undefined ? '' : s).toLowerCase().replace(/[^a-z0-9\u0400-\u04FF]+/g, '_');
+  return (r || 'col').slice(0, 24);
+}
+function sqlAutoIndex(dbh, tableName, columns) {
+  try {
+    if (!dbh || !tableName) return;
+    var cols = columns || [], made = 0;
+    for (var i = 0; i < cols.length && made < 4; i++) {
+      if (!_sqlColIsKey(cols[i])) continue;
+      var cn = '"' + String(cols[i]).replace(/"/g, '""') + '"';
+      var ix = '"ix_' + _sqlSanIdent(tableName) + '_' + i + '_' + _sqlSanIdent(cols[i]) + '"';
+      try { dbh.run('CREATE INDEX IF NOT EXISTS ' + ix + ' ON ' + tableName + '(' + cn + ');'); made++; } catch (eI) {}
+    }
+  } catch (e) {}
+}
 function buildOlap() {
   if (OLAP.dims.length < 1 || OLAP.measures.length < 1) { alert('Нужны минимум одно измерение и одна мера'); return; }
   var lvl = OLAP.drilled.length;
@@ -5650,6 +5681,7 @@ function buildOlap() {
     if (olapDbCache && olapDbCache.sig === sig && olapDbCache.db) { db = olapDbCache.db; }
     else {
       try { db = new SQL.Database(); } catch(e) { alert('Не удалось создать базу: ' + e.message); return; }
+      try { db.run('PRAGMA cache_size = -65536;'); db.run('PRAGMA temp_store = MEMORY;'); } catch (eP) {}
       try {
         var __foldFn = function(v){ return (v === null || typeof v === "undefined") ? null : sqlNormText(String(v)).toLowerCase(); };
         if (typeof db.create_function === "function") { db.create_function("fold", __foldFn); db.create_function("norm", sqlNormText); }
@@ -5675,6 +5707,7 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
         for (var cTk = 0; cTk < tuples.length; cTk += 200) {
           db.run('INSERT INTO ' + tableName + ' VALUES ' + tuples.slice(cTk, cTk + 200).join(',') + ';');
         }
+          sqlAutoIndex(db, tableName, n.columns);
       });
       if (olapDbCache && olapDbCache.db) { try { olapDbCache.db.close(); } catch(eC) {} }
       olapDbCache = { sig: sig, db: db };
@@ -6518,6 +6551,7 @@ function olapEnsureDb(SQL) {
     if (olapDbCache && olapDbCache.sig === sig && olapDbCache.db) { db = olapDbCache.db; }
     else {
       try { db = new SQL.Database(); } catch(e) { reject(new Error('Не удалось создать базу: ' + e.message)); return; }
+      try { db.run('PRAGMA cache_size = -65536;'); db.run('PRAGMA temp_store = MEMORY;'); } catch (eP) {}
       tableNotesOl.forEach(function(n) {
         var tableName = _dupSqlTabName(db, n.title);
         var cols = n.columns.map(function(c){ return '"' + c.replace(/"/g,'""') + '"'; }).join(', ');
@@ -6538,6 +6572,7 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
         for (var cTk = 0; cTk < tuples.length; cTk += 200) {
           db.run('INSERT INTO ' + tableName + ' VALUES ' + tuples.slice(cTk, cTk + 200).join(',') + ';');
         }
+          sqlAutoIndex(db, tableName, n.columns);
       });
       if (olapDbCache && olapDbCache.db) { try { olapDbCache.db.close(); } catch(eC) {} }
       olapDbCache = { sig: sig, db: db };
@@ -6895,6 +6930,7 @@ function sqlDbSignature() {
 }
 function buildSqlDb(SQL) {
   var db = new SQL.Database();
+  try { db.run('PRAGMA cache_size = -65536;'); db.run('PRAGMA temp_store = MEMORY;'); } catch (eP) {}
   try {
     var __foldFn = function(v){ return (v === null || typeof v === "undefined") ? null : sqlNormText(String(v)).toLowerCase(); };
     if (typeof db.create_function === "function") { db.create_function("fold", __foldFn); db.create_function("norm", sqlNormText); }
@@ -6921,6 +6957,7 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
     for (var cTk = 0; cTk < tuples.length; cTk += 500) {
       db.run('INSERT INTO ' + tableName + ' VALUES ' + tuples.slice(cTk, cTk + 500).join(',') + ';');
     }
+    sqlAutoIndex(db, tableName, n.columns);
   });
   return db;
 }
@@ -6965,9 +7002,32 @@ function sqlWorkerMain() {
       });
     } catch (e) {}
   }
+  /*FIX(sqlidx1): автоиндексы по ключевым колонкам — ускоряют JOIN и рекурсивные CTE*/
+  function _sqlColIsKey(c) {
+    var s = String(c === null || c === undefined ? '' : c).trim().toLowerCase();
+    if (!s) return false;
+    return /^(id|код|key|ключ|номер|no|num|sku|артикул|parent|родитель|ref|ссылка|uuid|guid)([_\s\-.]|$)/.test(s) || /(^|[_\s\-.])(id|код|key|ключ|номер|no|num|sku|артикул|parent|родитель|ref|ссылка|uuid|guid)$/.test(s);
+  }
+  function _sqlSanIdent(s) {
+    var r = String(s === null || s === undefined ? '' : s).toLowerCase().replace(/[^a-z0-9\u0400-\u04FF]+/g, '_');
+    return (r || 'col').slice(0, 24);
+  }
+  function sqlAutoIndex(dbh, tableName, columns) {
+    try {
+      if (!dbh || !tableName) return;
+      var cols = columns || [], made = 0;
+      for (var i = 0; i < cols.length && made < 4; i++) {
+        if (!_sqlColIsKey(cols[i])) continue;
+        var cn = '"' + String(cols[i]).replace(/"/g, '""') + '"';
+        var ix = '"ix_' + _sqlSanIdent(tableName) + '_' + i + '_' + _sqlSanIdent(cols[i]) + '"';
+        try { dbh.run('CREATE INDEX IF NOT EXISTS ' + ix + ' ON ' + tableName + '(' + cn + ');'); made++; } catch (eI) {}
+      }
+    } catch (e) {}
+  }
   function buildDb(tables) {
     db = new SQLjs.Database();
     registerFold(db);
+    try { db.run('PRAGMA cache_size = -65536;'); db.run('PRAGMA temp_store = MEMORY;'); } catch (eP) {}
     (tables || []).forEach(function(t) {
       var _tNameD = _dupSqlTabName(db, t.name);
       var cols = (t.columns || []).map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(', ');
@@ -6988,6 +7048,7 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
       for (var cTk = 0; cTk < tuples.length; cTk += 500) {
         db.run('INSERT INTO ' + _tNameD + ' VALUES ' + tuples.slice(cTk, cTk + 500).join(',') + ';');
       }
+        sqlAutoIndex(db, _tNameD, t.columns);
     });
   }
   function handle(msg) {
@@ -7119,6 +7180,7 @@ async function sqlWorkerExec(sql) {
 
 async function buildSqlDbAsync(SQL, sig) {
   var db = new SQL.Database();
+  try { db.run('PRAGMA cache_size = -65536;'); db.run('PRAGMA temp_store = MEMORY;'); } catch (eP) {}
   try {
     var __foldFn = function(v) { return (v === null || typeof v === 'undefined') ? null : sqlNormText(String(v)).toLowerCase(); };
     if (typeof db.create_function === 'function') { db.create_function('fold', __foldFn); db.create_function('norm', sqlNormText); }
@@ -7146,6 +7208,7 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
     for (var cTk = 0; cTk < tuples.length; cTk += 500) {
       db.run('INSERT INTO ' + tableName + ' VALUES ' + tuples.slice(cTk, cTk + 500).join(',') + ';');
     }
+    sqlAutoIndex(db, tableName, n.columns);
     if (iN % 2 === 1) await new Promise(function(r) { setTimeout(r, 0); });
   }
   if (sqlDbCache && sqlDbCache.db) { try { sqlDbCache.db.close(); } catch (eC) {} }
@@ -7153,6 +7216,105 @@ var _sn = String(v).trim().replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
   return db;
 }
 
+/*FIX(sqlplan1): живой таймер выполнения, кнопка «Стоп» и диагностика плана запроса*/
+var sqlRunTimer = null, sqlRunStartMs = 0;
+function sqlRunUiStart() {
+  sqlRunStartMs = Date.now();
+  var stopBtn = document.getElementById('btn-sql-stop');
+  if (stopBtn) stopBtn.style.display = '';
+  if (sqlRunTimer) clearInterval(sqlRunTimer);
+  sqlRunTimer = setInterval(function() {
+    var sec = Math.round((Date.now() - sqlRunStartMs) / 1000);
+    var st = '⏳ Выполнение... ' + sec + ' с';
+    sqlSetRunStatus(st, 'var(--text-secondary)');
+    var ra = document.getElementById('sql-result-area');
+    if (ra) ra.innerHTML = '<p style="color:var(--text-secondary);">' + st + (sec >= 15 ? ' — запрос всё ещё считается; нажмите «🔬 План», чтобы увидеть, где нет индексов' : '') + '</p>';
+  }, 1000);
+}
+function sqlRunUiClear() {
+  if (sqlRunTimer) { clearInterval(sqlRunTimer); sqlRunTimer = null; }
+  var stopBtn = document.getElementById('btn-sql-stop');
+  if (stopBtn) stopBtn.style.display = 'none';
+}
+function sqlStopRun() {
+  sqlRunUiClear();
+  if (sqlWorker) {
+    try { sqlWorker.terminate(); } catch (eT) {}
+    sqlWorker = null; sqlWorkerReady = false; sqlWorkerSig = '';
+    Object.keys(sqlWorkerWaiters).forEach(function(k) {
+      var w = sqlWorkerWaiters[k];
+      if (w) { delete sqlWorkerWaiters[k]; try { w.reject(new Error('выполнение запроса прервано кнопкой «Стоп»')); } catch (eR) {} }
+    });
+    logAction('SQL', 'запрос остановлен: воркер перезапущен при следующем запросе');
+  }
+  sqlReEnableRunBtn();
+  var ra = document.getElementById('sql-result-area');
+  if (ra) {
+    var extra = sqlWorkerBroken ? '<br><span style="font-size:12px;">В резервном режиме (без воркера) запрос на основном потоке прервать нельзя — подождите или обновите страницу.</span>' : '';
+    ra.innerHTML = '<p style="color:var(--text-secondary);">Выполнение прервано кнопкой «Стоп».' + extra + ' Нажмите «🔬 План», чтобы понять причину.</p>';
+  }
+}
+async function runSqlPlan() {
+  var inp = document.getElementById('sql-input');
+  var sql = (inp && inp.value ? inp.value : '').trim();
+  var resultArea = document.getElementById('sql-result-area');
+  if (!sql) { alert('Введите SQL-запрос'); return; }
+  var err0 = document.getElementById('sql-error-msg');
+  if (err0) { err0.style.display = 'none'; err0.textContent = ''; }
+  sqlSetRunStatus('⏳ Считаем план...', 'var(--text-secondary)');
+  var t0 = Date.now();
+  try {
+    var planSql = 'EXPLAIN QUERY PLAN ' + sql.replace(/;\s*$/, ';');
+    var loaded = null;
+    if (!sqlWorkerBroken) {
+      try { loaded = await sqlWorkerExec(planSql); } catch (eW) { if (eW && eW.isSqlError) throw eW; loaded = null; }
+    }
+    if (!loaded) {
+      var SQL = await loadSqlJs();
+      var sig = sqlDbSignature();
+      var dbObj;
+      var tBuild0 = Date.now();
+      if (sqlDbCache && sqlDbCache.sig === sig && sqlDbCache.db) dbObj = sqlDbCache.db;
+      else dbObj = await buildSqlDbAsync(SQL, sig);
+      var planBuildMs = Date.now() - tBuild0;
+      var tExec0 = Date.now();
+      var res0 = dbObj.exec(planSql);
+      loaded = { results: (res0 || []).map(function(r) { return { columns: r.columns, values: r.values }; }), ms: Date.now() - tExec0, buildMs: planBuildMs, rebuilt: planBuildMs > 0 };
+    }
+    var res = loaded.results && loaded.results.length ? loaded.results[0] : null;
+    if (!res || !res.values.length) {
+      resultArea.innerHTML = '<p style="color:var(--text-secondary);">План пуст</p>';
+      sqlSetRunStatus('✅ План получен', 'var(--success)');
+      return;
+    }
+    var cols = res.columns || [];
+    /*FIX(sqlplan2): sql.js отдаёт EXPLAIN QUERY PLAN четырьмя колонками (selectid, order, from, detail) — раньше читалась колонка from, и все шаги уходили «неопознанными»*/
+    var detailIdx = -1;
+    for (var ci = 0; ci < cols.length; ci++) { if (/detail/i.test(String(cols[ci]))) { detailIdx = ci; break; } }
+    if (detailIdx < 0) detailIdx = cols.length > 2 ? cols.length - 1 : 2;
+    var scanCount = 0, idxCount = 0, matCount = 0;
+    var rowsHtml = res.values.map(function(r) {
+      var detail = String(r[detailIdx] === null || r[detailIdx] === undefined ? '' : r[detailIdx]);
+      var color = 'var(--text-main)';
+      if (/USING INDEX|USING PRIMARY KEY|SEARCH/i.test(detail)) { color = 'var(--success)'; idxCount++; }
+      else if (/SCAN/i.test(detail)) { color = 'var(--danger)'; scanCount++; }
+      else if (/MATERIALIZE|CO-ROUTINE/i.test(detail)) { color = 'var(--warning, #b8860b)'; matCount++; }
+      else if (/TEMP B-TREE|SUBQUERY/i.test(detail)) { color = 'var(--warning, #b8860b)'; }
+      return '<tr><td style="padding:4px 8px;border-bottom:1px solid var(--border);white-space:nowrap;">' + escapeHtml(String(r[0])) + '</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);">' + escapeHtml(String(r[1])) + '</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);color:' + color + ';">' + escapeHtml(detail) + '</td></tr>';
+    }).join('');
+    var verdict;
+    if (scanCount > 0) verdict = '⚠️ Полных просмотров: ' + scanCount + ' — на этих шагах соединение идёт перебором всех строк. Лечение: индекс на колонку соединения, либо убрать функцию (fold(), lower(), ||) из условия соединения, либо JOIN по ключу.';
+    else if (matCount > 0) verdict = '⚠️ Материализованных CTE/подзапросов: ' + matCount + ' — промежуточные таблицы WITH сохраняются во временную таблицу без индексов, соединения с ними идут перебором. Лечение: перенести условия фильтра внутрь каждого CTE, чтобы промежуточные таблицы были как можно меньше, либо собрать цепочку через CREATE TEMP TABLE с индексом вместо WITH.';
+    else verdict = '✅ Все шаги используют индексы — если запрос всё равно медленный, дело в объёме промежуточных данных (проверьте условия JOIN и подзапросы).';
+    resultArea.innerHTML = '<div style="margin-bottom:8px;">' + escapeHtml(verdict) + '</div>' +
+      '<table style="border-collapse:collapse;width:100%;font-size:12px;"><tr style="color:var(--text-secondary);"><th style="text-align:left;padding:4px 8px;">id</th><th style="text-align:left;padding:4px 8px;">parent</th><th style="text-align:left;padding:4px 8px;">шаг плана</th></tr>' + rowsHtml + '</table>';
+    sqlSetRunStatus('✅ План за ' + (loaded.ms || 0) + ' мс' + (loaded.buildMs ? ' (база собрана за ' + loaded.buildMs + ' мс)' : '') + ' — просм.: ' + scanCount + ', по индексу: ' + idxCount + (matCount ? ', материализовано: ' + matCount : ''), (scanCount > 0 || matCount > 0) ? 'var(--warning, #b8860b)' : 'var(--success)');
+  } catch (e) {
+    var errMsg = sqlErrorWithLine(sql, e.message);
+    resultArea.innerHTML = '<p style="color:var(--danger);">Ошибка плана: ' + escapeHtml(errMsg) + '</p>';
+    sqlSetRunStatus('❌ План не получен', 'var(--danger)');
+  }
+}
 async function runSqlQuery() {
   var sql = document.getElementById('sql-input').value.trim();
   if (!sql) return;
@@ -7161,6 +7323,7 @@ async function runSqlQuery() {
   var err0 = document.getElementById('sql-error-msg');
   if (err0) { err0.style.display = 'none'; err0.textContent = ''; }
   sqlSetRunStatus('⏳ Выполнение...', 'var(--text-secondary)');
+  sqlRunUiStart();
   var btnRun0 = document.getElementById('btn-run-sql');
   if (btnRun0) btnRun0.disabled = true;
   var resultArea = document.getElementById('sql-result-area');
@@ -8675,6 +8838,9 @@ function setupEvents() {
 
   // SQL events
   document.getElementById('btn-run-sql').onclick = runSqlQuery;
+  /*FIX(sqlplan1): «План» — EXPLAIN QUERY PLAN, «Стоп» — прерывание зависшего запроса*/
+  document.getElementById('btn-sql-plan').onclick = runSqlPlan;
+  document.getElementById('btn-sql-stop').onclick = sqlStopRun;
   document.getElementById('btn-sql-example').onclick = function() {
     var tableNotes = notes.filter(function(n){return n.isTableNote;});
     if (tableNotes.length < 2) { alert('Нужно минимум 2 табличные заметки для примера JOIN'); return; }
