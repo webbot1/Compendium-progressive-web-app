@@ -4366,7 +4366,8 @@ function tblColMenuBlockOpen(anchor, ci, block) {
     { label: 'Вставить слева', disabled: !tblColClipboard, fn: function() { block.rows.forEach(function(r, ri2) { r.splice(ci, 0, (tblColClipboard.cells && tblColClipboard.cells[ri2] !== undefined) ? tblColClipboard.cells[ri2] : ''); }); after(); } },
     { label: 'Вставить справа', disabled: !tblColClipboard, fn: function() { block.rows.forEach(function(r, ri2) { r.splice(ci + 1, 0, (tblColClipboard.cells && tblColClipboard.cells[ri2] !== undefined) ? tblColClipboard.cells[ri2] : ''); }); after(); } },
     { sep: true },
-    { label: 'Очистить', fn: function() { block.rows.forEach(function(r) { r[ci] = ''; }); after(); } },
+    /*FIX(colconfirm1): очистка столбца с данными — с подтверждением; пустой столбец очищается сразу*/
+    { label: 'Очистить', fn: function() { var cf = 0; block.rows.forEach(function(r) { if (tblCellText(r[ci]).trim() !== '') cf++; }); if (cf && !confirm('Очистить столбец' + (cf ? ' с данными в ' + cf + ' ячейках' : '') + '? Действие необратимо.')) return; block.rows.forEach(function(r) { r[ci] = ''; }); after(); } },
     { label: 'Удалить', danger: true, disabled: numCols <= 1, fn: function() { var cf = 0; block.rows.forEach(function(r) { if (tblCellText(r[ci]).trim() !== '') cf++; }); if (!confirm('Удалить столбец' + (cf ? ' с данными в ' + cf + ' ячейках' : '') + '? Действие необратимо.')) return; block.rows.forEach(function(r) { r.splice(ci, 1); }); if (Array.isArray(block.colW)) block.colW.splice(ci, 1); after(); } }
   ]);
 }
@@ -4494,7 +4495,8 @@ function tblFilterMenuOpen(btn, ci, n, fst) {
   mkOp('Копировать', function() { tblColCopyCells(n, ci); });
   mkOp('Вставить \u2190', function() { tblColInsertAt(n, ci, tblColClipboard ? tblColClipboard.cells : null, tblColClipboard ? tblColClipboard.name : null); }, false, !tblColClipboard);
   mkOp('Вставить \u2192', function() { tblColInsertAt(n, ci + 1, tblColClipboard ? tblColClipboard.cells : null, tblColClipboard ? tblColClipboard.name : null); }, false, !tblColClipboard);
-  mkOp('Очистить', function() { tblColClear(n, ci); });
+  /*FIX(colconfirm1): очистка столбца с данными — с подтверждением, как у удаления; пустой столбец очищается сразу*/
+  mkOp('Очистить', function() { var cf = 0; n.rows.forEach(function(r) { if (tblCellText(r[ci]).trim() !== '') cf++; }); if (cf && !confirm('Очистить столбец «' + (n.columns[ci] || '') + '»' + (cf ? ' с данными в ' + cf + ' ячейках' : '') + '? Действие необратимо.')) return; tblColClear(n, ci); });
   mkOp('Удалить', function() { tblColDelete(n, ci); }, true, n.columns.length <= 1);
   menu.appendChild(colOps);
 
@@ -15945,12 +15947,20 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   function aiWorkerInitOnce(){
     if(aiWorkerInited) return aiWorkerReadyP;
+    /*FIX(aifix33): init уходит только в живой воркер. Раньше вызовы прогрева (таймер 4 с после
+      старта, открытие AI-панели, возврат из BM-25) запускали init до создания воркера:
+      postMessage уходил в null и молча гас в catch, aiWorkerInited оставался true, а первый
+      вопрос получал навсегда висящий aiWorkerReadyP — «в никуда». Загрузка модели начиналась
+      только со второго вопроса, когда тайм-аут тишины (120 с) перезапускал воркер.
+      Теперь init создаёт воркер сам, а провал sendInit отклоняет готовность и сбрасывает
+      флаг — embViaWorker перезапустит загрузку (до 3 попыток) вместо зависания*/
+    if(!getAIWorker()) return Promise.reject(new Error('worker failed to start'));
     aiWorkerInited=true;
     aiWorkerWait.loadCb=function(pct){ localSub((EN?'Loading model ':'Загрузка модели ')+curM().name+': '+pct+'%'); };
     aiWorkerWait.stageCb=function(st){ localSub(st==='ort'?(EN?'Configuring ORT backend…':'Настраиваю ORT-бэкенд…'):(EN?'Building the model session…':'Собираю модель (WASM-сессия)…')); };
     var M=curM();
     var fromCdn=(location.protocol==='file:');
-    function sendInit(){ try{ aiWorker.postMessage({type:'init',model:M.id,path:fromCdn?null:location.origin+'/ai-models/',dtype:M.dtype,dtype2:M.dtype2||null,fallbackModel:AI_FALLBACK,skipPath:aiSrvModelBlocked}); }catch(eS){} }
+    function sendInit(){ try{ var w0=getAIWorker(); if(!w0) throw new Error('worker failed to start'); w0.postMessage({type:'init',model:M.id,path:fromCdn?null:location.origin+'/ai-models/',dtype:M.dtype,dtype2:M.dtype2||null,fallbackModel:AI_FALLBACK,skipPath:aiSrvModelBlocked}); }catch(eS){ /*FIX(aifix33): тихий сбой больше не вешает готовность навсегда*/ aiWorkerInited=false; try{ if(aiWorkerWait.readyRej) aiWorkerWait.readyRej(eS); }catch(eS2){} try{ delete aiWorkerWait.ready; delete aiWorkerWait.readyRej; }catch(eS3){} } }
     // офлайн-пакет отдаём воркеру до init (в офлайне это быстрая выборка из IndexedDB),
     // но ждём не дольше 3 с — затем init уходит в любом случае
     var pkgP=aiPkgEnsure().catch(function(){ return null; });
