@@ -686,8 +686,11 @@ a { text-decoration: none; color: var(--accent); }
 .sql-modal-head b { font-size: 15px; color: var(--text-main); }
 .sql-modal-x { background: none; border: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; padding: 2px 6px; }
 .sql-modal-x:hover { color: var(--text-main); }
+/*FIX(sqlmodal3): строка кнопок действий никогда не сжимается и не уходит за нижний край окна*/
+.sql-modal-body .sql-actions { flex-shrink: 0; }
 .sql-modal-body { padding: 14px 16px; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-#sql-input-modal #sql-input { flex: 1; min-height: 220px; height: auto; resize: vertical; margin: 0; }
+/*FIX(sqlmodal3): поле запроса сжимается сильнее (min 120px вместо 220), иначе на открытой клавиатуре кнопки «Выполнить/План/Запрос/Сохранённые» выталкиваются за нижний край окна*/
+#sql-input-modal #sql-input { flex: 1; min-height: 120px; height: auto; margin: 0; }
 #sql-result-modal #sql-result-area { flex: 1; min-height: 0; height: auto; max-height: none; margin-top: 0; padding: 0; }
 /*FIX(sqlgrip1): окно ввода SQL-запроса масштабируется за нижний правый уголок — мышь и палец (pointer events).
   Нативный resize у textarea внутри flex-модалки не работает, поэтому тянем саму модалку за уголок*/
@@ -18003,14 +18006,40 @@ else tblPinchInit();
 </script>
 
 <script>
-/*FIX(sqlgrip2): рукоятка масштабирования теперь у обоих окон — «Ввод SQL-запроса» и
-  «Результат SQL-запроса». Тянем нижний правый уголок модалки — мышью и пальцем
-  (pointer events, touch-action:none). Размер каждого окна хранится в localStorage
-  отдельно и восстанавливается при следующем открытии; при повороте экрана/изменении
-  окна размер поджимается в допустимые границы. */
+/*FIX(sqlmodal3): окно «Ввод SQL-запроса» и «Результат SQL-запроса» всегда открываются целиком
+  в пределах видимой области экрана. Размер сверяется при КАЖДОМ открытии: слишком большой
+  сохранённый размер поджимается, при открытой клавиатуре учитывается реальная видимая область
+  (--app-height и visualViewport), на компьютере — текущий размер окна браузера. Клавиатура и
+  поворот экрана поджимают окно на лету; при следующем открытии без клавиатуры размер
+  возвращается к сохранённому. Минимальная высота окна не превышает видимую область — кнопки
+  всегда остаются в кадре. */
 (function(){
-  var MIN_W = 280, MIN_H = 240;
+  var MIN_W = 280, MIN_H = 280, MIN_H_HARD = 140;
   function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+  function availRect(){
+    var root = document.documentElement;
+    var ah = parseFloat(getComputedStyle(root).getPropertyValue('--app-height'));
+    var h = (isFinite(ah) && ah > 40) ? ah : window.innerHeight;
+    var pc = (typeof deviceMode !== 'undefined' && deviceMode === 'pc');
+    if (!pc && window.visualViewport) {
+      var vv = window.visualViewport;
+      var zoomed = (vv.scale || 1) > 1.01;
+      var vh = Math.round(vv.height);
+      // при открытой клавиатуре видимая область меньше — берём минимум из оценок
+      if (!zoomed && vh > 40) h = Math.min(h, vh);
+    }
+    return { w: window.innerWidth, h: h };
+  }
+  function fitBox(box, savedW, savedH){
+    var av = availRect();
+    var r = box.getBoundingClientRect();
+    var wantW = savedW > 0 ? savedW : r.width;
+    var wantH = savedH > 0 ? savedH : r.height;
+    var maxW = Math.max(160, av.w - 12);
+    var maxH = Math.max(MIN_H_HARD, av.h - 28);
+    box.style.width = clamp(Math.round(wantW), Math.min(MIN_W, maxW), maxW) + 'px';
+    box.style.height = clamp(Math.round(wantH), Math.min(MIN_H, maxH), maxH) + 'px';
+  }
   function initModal(overlayId, lsW, lsH){
     var overlay = document.getElementById(overlayId);
     if (!overlay) return;
@@ -18020,11 +18049,8 @@ else tblPinchInit();
     grip.className = 'sql-resize-grip';
     grip.title = 'Потяните за уголок, чтобы изменить размер';
     box.appendChild(grip);
-    var savedW = parseInt(localStorage.getItem(lsW), 10);
-    var savedH = parseInt(localStorage.getItem(lsH), 10);
-    if (savedW > 0 && savedH > 0) {
-      box.style.width = clamp(savedW, MIN_W, window.innerWidth - 12) + 'px';
-      box.style.height = clamp(savedH, MIN_H, window.innerHeight - 28) + 'px';
+    function fit(){
+      fitBox(box, parseInt(localStorage.getItem(lsW), 10) || 0, parseInt(localStorage.getItem(lsH), 10) || 0);
     }
     var dragging = false, sx = 0, sy = 0, sw = 0, sh = 0;
     grip.addEventListener('pointerdown', function(e){
@@ -18036,8 +18062,11 @@ else tblPinchInit();
     });
     grip.addEventListener('pointermove', function(e){
       if (!dragging) return;
-      box.style.width = clamp(sw + (e.clientX - sx), MIN_W, window.innerWidth - 12) + 'px';
-      box.style.height = clamp(sh + (e.clientY - sy), MIN_H, window.innerHeight - 28) + 'px';
+      var av = availRect();
+      var maxW = Math.max(160, av.w - 12);
+      var maxH = Math.max(MIN_H_HARD, av.h - 28);
+      box.style.width = clamp(sw + (e.clientX - sx), Math.min(MIN_W, maxW), maxW) + 'px';
+      box.style.height = clamp(sh + (e.clientY - sy), Math.min(MIN_H, maxH), maxH) + 'px';
       e.preventDefault();
     });
     function endDrag(){
@@ -18049,12 +18078,17 @@ else tblPinchInit();
     }
     grip.addEventListener('pointerup', endDrag);
     grip.addEventListener('pointercancel', endDrag);
-    window.addEventListener('resize', function(){
-      if (box.style.width || box.style.height) {
-        box.style.width = clamp(box.getBoundingClientRect().width, MIN_W, window.innerWidth - 12) + 'px';
-        box.style.height = clamp(box.getBoundingClientRect().height, MIN_H, window.innerHeight - 28) + 'px';
-      }
+    // подгонка на лету: окно браузера, поворот экрана, клавиатура
+    window.addEventListener('resize', function(){ if (overlay.classList.contains('show')) fit(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function(){
+      if (overlay.classList.contains('show')) fit();
     });
+    // подгонка при каждом открытии окна
+    if (window.MutationObserver) {
+      new MutationObserver(function(){
+        if (overlay.classList.contains('show')) fit();
+      }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    }
   }
   function init(){
     initModal('sql-input-modal', 'comp_sql_input_modal_w', 'comp_sql_input_modal_h');
