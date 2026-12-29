@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix36 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix37 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -5574,6 +5574,57 @@ function addOlapChip(type) {
   renderOlapChips();
 }
 
+/*FIX(aifix37): перетаскивание пузырьков мер и измерений — мышью сразу, пальцем долгим нажатием (~0,2 с);
+  порядок сохраняется, уровни drill-down (OLAP.drilled) переносятся вместе с измерением*/
+var OLAP_DRAG=null;
+function olapChipDropmarkClear(){ var ns=document.querySelectorAll('.olap-dropmark'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('olap-dropmark'); }
+function olapDragBlockScroll(e){ if(OLAP_DRAG&&OLAP_DRAG.active) e.preventDefault(); }
+function olapChipDrag(ch, kind, i){
+  ch.dataset.olapKind=kind; ch.dataset.olapIdx=i;
+  ch.onpointerdown=function(e){
+    if(e.button!==undefined&&e.button!==0) return;
+    if(e.target&&e.target.closest&&e.target.closest('.olap-chip-x')) return;
+    var st={ch:ch,kind:kind,i:i,x:e.clientX,y:e.clientY,active:false,touch:(e.pointerType!=='mouse'),timer:null,tx:null,tIdx:-1,tKind:null};
+    OLAP_DRAG=st;
+    if(st.touch) st.timer=setTimeout(function(){ if(OLAP_DRAG===st&&!st.done){ st.active=true; ch.classList.add('olap-dragging'); document.addEventListener('touchmove',olapDragBlockScroll,{passive:false}); } },220);
+    try{ ch.setPointerCapture(e.pointerId); }catch(ePC){}
+  };
+  ch.onpointermove=function(e){
+    var st=OLAP_DRAG; if(!st||st.ch!==ch) return;
+    if(!st.active){
+      if(!st.touch&&(Math.abs(e.clientX-st.x)>5||Math.abs(e.clientY-st.y)>5)){ st.active=true; ch.classList.add('olap-dragging'); }
+      else return;
+    }
+    var el=document.elementFromPoint(e.clientX,e.clientY);
+    var tc=(el&&el.closest)?el.closest('.olap-chip'):null;
+    if(st.tx&&st.tx!==tc) st.tx.classList.remove('olap-dropmark');
+    if(tc&&tc!==ch&&tc.parentElement===ch.parentElement){ tc.classList.add('olap-dropmark'); st.tx=tc; st.tIdx=+tc.dataset.olapIdx; st.tKind=tc.dataset.olapKind; }
+    else if(tc===ch){ st.tx=null; st.tIdx=st.i; st.tKind=kind; }
+    else { st.tx=null; st.tIdx=-1; }
+  };
+  ch.onpointerup=function(e){
+    var st=OLAP_DRAG; if(!st||st.ch!==ch) return;
+    if(st.timer) clearTimeout(st.timer);
+    if(st.active){
+      ch.classList.remove('olap-dragging');
+      olapChipDropmarkClear();
+      if(document.removeEventListener) document.removeEventListener('touchmove',olapDragBlockScroll);
+      st.done=true; OLAP_DRAG=null;
+      if(st.tx&&st.tIdx>=0&&st.tKind===st.kind&&st.tIdx!==st.i){
+        var arr=(st.kind==='dims')?OLAP.dims:OLAP.measures;
+        arr.splice(st.tIdx,0,arr.splice(st.i,1)[0]);
+        if(st.kind==='dims'&&OLAP.drilled.length>st.i){ var dv=OLAP.drilled.splice(st.i,1)[0]; OLAP.drilled.splice(Math.min(st.tIdx,OLAP.drilled.length),0,dv); }
+        renderOlapChips(); return;
+      }
+    }
+    OLAP_DRAG=null;
+  };
+  ch.onpointercancel=function(e){
+    var st=OLAP_DRAG; if(st&&st.timer) clearTimeout(st.timer);
+    if(st&&st.active){ ch.classList.remove('olap-dragging'); olapChipDropmarkClear(); if(document.removeEventListener) document.removeEventListener('touchmove',olapDragBlockScroll); }
+    OLAP_DRAG=null;
+  };
+}
 function renderOlapChips() {
   var d = document.getElementById('olap-dim-chips'); d.innerHTML = '';
   if (!OLAP.dims.length) { var h1 = document.createElement('span'); h1.className = 'olap-hint'; h1.textContent = 'Добавьте измерения'; d.appendChild(h1); }
@@ -5582,7 +5633,7 @@ function renderOlapChips() {
     ch.appendChild(document.createTextNode(String(i+1) + '. ' + c + ' '));
     var x = document.createElement('span'); x.className = 'olap-chip-x'; x.textContent = '×';
     x.onclick = function() { OLAP.dims.splice(i, 1); delete OLAP.dimFx[c]; delete OLAP.dimSrc[c]; OLAP.drilled = OLAP.drilled.slice(0, i); renderOlapChips(); };
-    ch.appendChild(x); d.appendChild(ch);
+    ch.appendChild(x); d.appendChild(ch); olapChipDrag(ch, 'dims', i);
   });
   var m = document.getElementById('olap-mea-chips'); m.innerHTML = '';
   if (!OLAP.measures.length) { var h2 = document.createElement('span'); h2.className = 'olap-hint'; h2.textContent = 'Добавьте меры'; m.appendChild(h2); }
@@ -5591,11 +5642,10 @@ function renderOlapChips() {
     ch.appendChild(document.createTextNode(olapAggLabel(mm.agg) + '(' + mm.col + ') '));
     var x = document.createElement('span'); x.className = 'olap-chip-x'; x.textContent = '×';
     x.onclick = function() { OLAP.measures.splice(i, 1); renderOlapChips(); };
-    ch.appendChild(x); m.appendChild(ch);
+    ch.appendChild(x); m.appendChild(ch); olapChipDrag(ch, 'mea', i);
   });
   renderOlapCrumbs();
 }
-
 function olapAddFilter() {
   var c = document.getElementById('olap-fil-col').value;
   if (!c) return;
@@ -14235,7 +14285,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 .olap-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-lighter); }
 .olap-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .olap-btn.primary:hover { background: var(--accent-hover); color: #fff; }
-.olap-chip { display: inline-flex; align-items: center; padding: 3px 10px; background: var(--accent-light); color: var(--accent); border-radius: 12px; font-size: 12px; margin: 2px 3px 2px 0; }
+/*FIX(aifix37): пузырьки мер/измерений можно перетаскивать — порядок мышью и пальцем*/
+.olap-chip { display: inline-flex; align-items: center; padding: 3px 10px; background: var(--accent-light); color: var(--accent); border-radius: 12px; font-size: 12px; margin: 2px 3px 2px 0; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.olap-chip.olap-dragging { opacity: 0.55; }
+.olap-chip.olap-dropmark { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-lighter); }
 .olap-chip-x { cursor: pointer; font-weight: 700; margin-left: 4px; }
 .olap-chip-x:hover { color: var(--danger); }
 .olap-hint { color: var(--text-secondary); font-size: 12px; }
@@ -16426,6 +16479,23 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
         }
       }
     }
+    /*FIX(aifix37): нечёткие временные формулировки — «недавно», «скоро», «давно» и т.п.
+      Работают, только если явных дат в запросе нет; явные даты и «вчера/завтра/…» имеют приоритет*/
+    if(from===null){
+      if(/(?:^|\s)(давно|давным-давно|давно\s+уж[её]|уже\s+давно|очень\s+давно)|\b(long\s+ago|ages\s+ago|a\s+long\s+time\s+ago)\b/.test(q)) set(0, D(-90));
+      if(/(?:^|\s)(недавно|недавн[а-яё]*|(?:в|за)\s+последнее\s+время|последнее\s+время)|\b(lately|recently|these\s+days)\b/.test(q)) set(D(-30), D(1));
+      /* «последние записи/заметки», но не «за последний год/месяц» — те распознаются выше как год/месяц*/
+      if(/(?:^|\s)последни[хейму][а-яё]*(?!\s*(?:год|месяц|недел|дн))/.test(q)) set(D(-30), D(1));
+      if(/(?:^|\s)(на\s+днях)|\bthe\s+other\s+day\b/.test(q)) set(D(-3), D(4));
+      if(/(?:^|\s)(только\s+что)|\bjust\s+now\b/.test(q)) set(D(-2), D(1));
+      if(/(?:^|\s)(скоро|в\s+ближайшее\s+время|в\s+скор[а-яё]*\s+времени|не\s+за\s+горами|в\s+ближайшие\s+недели)|\b(soon|shortly|upcoming|in\s+the\s+near\s+future)\b/.test(q)) set(D(0), D(14));
+      if(/(?:^|\s)(в\s+ближайш[а-яё]*\s+дн[а-яё]*)/.test(q)) set(D(0), D(7));
+      if(m=/в\s+течение\s+(\d+)\s+(дн|недел|месяц)/.exec(q)){ var __tu=(m[2].charAt(0)==='д')?1:((m[2].charAt(0)==='н')?7:30); set(D(0), D(+m[1]*__tu)); }
+      if(/(?:^|\s)до\s+конца\s+недел/.test(q)) set(D(0), D(7-wd));
+      if(/(?:^|\s)до\s+конца\s+месяца/.test(q)) set(D(0), new Date(t0.getFullYear(),t0.getMonth()+1,1).getTime());
+      if(/(?:^|\s)до\s+конца\s+года/.test(q)) set(D(0), new Date(t0.getFullYear()+1,0,1).getTime());
+      if(/(?:^|\s)(?:на\s+)?выходн/.test(q)){ var __wed=(5-wd+7)%7; set(D(__wed), D(__wed+2)); }
+    }
     if(from===null){
       if(__yq!=null) set(new Date(__yq,0,1).getTime(), new Date(__yq+1,0,1).getTime());
       else if(__numY!=null&&__numY>=1970&&__numY<=2100) set(new Date(__numY,0,1).getTime(), new Date(__numY+1,0,1).getTime());
@@ -16455,7 +16525,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     return st.length?st:null;
   }
   function aiDateWords(ms){ var d=new Date(ms); return d.getDate()+' '+AI_MONTHS[d.getMonth()]+' '+d.getFullYear()+' ('+d.getFullYear()+'-'+aiPad(d.getMonth()+1)+'-'+aiPad(d.getDate())+')'; }
-  function aiRangeWords(r){ if(!r) return ''; var end=Math.max(r.from,r.to-864e5); return 'дата: '+aiDateWords(r.from)+(end!==r.from?' — '+aiDateWords(end):''); }
+  function aiRangeWords(r){ if(!r) return ''; var end=Math.max(r.from,r.to-864e5); /*FIX(aifix37): для «давно» нижняя граница — начало времён, печатаем только верхнюю дату*/ if(r.from<new Date(2010,0,1).getTime()) return 'дата: до '+aiDateWords(end); return 'дата: '+aiDateWords(r.from)+(end!==r.from?' — '+aiDateWords(end):''); }
   function aiCtxQuery(q){
     // расширение запроса последними сообщениями диалога (до 6), чтобы векторный поиск видел контекст
     try{
@@ -16557,6 +16627,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       var __st=aiQueryStatuses(q);
       if(__st&&__st.length){ var __sw=aiStatusWords(__st); if(__sw) searchQ+=' '+__sw; }
       var __stMap=null;
+      var __dueMap=null;
       var qv=null; /*FIX(aifix24): в BM-25 эмбеддинг запроса не вычисляем — модель не трогаем*/
       if(aiSearchNeedsModel()){
         var qrows=await embedTexts([searchQ],'q');
@@ -16581,10 +16652,27 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
           var _b=0,_bs=0;
           if(__dr){
             var _ds=aiDatesFor(idx.items[i]);
-            if(_ds.length){
-              var _hit=false;
-              for(var di=0;di<_ds.length;di++) if(_ds[di]>=__dr.from&&_ds[di]<__dr.to){ _hit=true; break; }
-              _b=_hit?0.25:-0.2;
+            var _hit=false;
+            for(var di=0;di<_ds.length;di++) if(_ds[di]>=__dr.from&&_ds[di]<__dr.to){ _hit=true; break; }
+            /*FIX(aifix37): датный бустинг учитывает и срок (due) заметки — «скоро», «на этой неделе», «недавно» находят заметки со сроком*/
+            if(_hit) _b=0.25;
+            else if(_ds.length) _b=-0.2;
+            else{
+              if(!__dueMap){
+                __dueMap={};
+                for(var __dn=0;__dn<notes.length;__dn++){
+                  var __nn=notes[__dn];
+                  if(__nn&&__nn.id&&__nn.due){
+                    try{
+                      var __dm0=new Date(__nn.due+'T00:00:00').getTime();
+                      var __dm1=(__nn.dueEnd&&__nn.dueEnd>=__nn.due)?new Date(__nn.dueEnd+'T23:59:59').getTime():__dm0;
+                      __dueMap[__nn.id]={s:__dm0,e:__dm1};
+                    }catch(eDue){}
+                  }
+                }
+              }
+              var __ddm=__dueMap[idx.items[i].noteId];
+              if(__ddm&&__ddm.s<__dr.to&&__ddm.e>=__dr.from) _b=0.25;
             }
           }
           if(__st&&__st.length){
