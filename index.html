@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix37 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix39 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -679,6 +679,21 @@ a { text-decoration: none; color: var(--accent); }
 .sql-modal-body { padding: 14px 16px; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 #sql-input-modal #sql-input { flex: 1; min-height: 220px; height: auto; resize: vertical; margin: 0; }
 #sql-result-modal #sql-result-area { flex: 1; min-height: 0; height: auto; max-height: none; margin-top: 0; padding: 0; }
+/*FIX(sqlgrip1): окно ввода SQL-запроса масштабируется за нижний правый уголок — мышь и палец (pointer events).
+  Нативный resize у textarea внутри flex-модалки не работает, поэтому тянем саму модалку за уголок*/
+/*FIX(sqlgrip2): уголок теперь и у окна «Результат SQL-запроса» — общий селектор*/
+#sql-input-modal .sql-modal-box, #sql-result-modal .sql-modal-box { position: relative; }
+#sql-input-modal .sql-modal-body-input, #sql-result-modal .sql-modal-body-result { padding-bottom: 26px; }
+#sql-input-modal .sql-resize-grip, #sql-result-modal .sql-resize-grip {
+  position: absolute; right: 2px; bottom: 2px; width: 24px; height: 24px;
+  cursor: nwse-resize; z-index: 5;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  border-radius: 0 0 var(--radius) 0;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 4px, var(--text-secondary) 4px 5px, transparent 5px 8px);
+  opacity: 0.55; transition: opacity 0.15s;
+}
+#sql-input-modal .sql-resize-grip:hover, #sql-input-modal .sql-resize-grip.dragging, #sql-result-modal .sql-resize-grip:hover, #sql-result-modal .sql-resize-grip.dragging { opacity: 1; }
+#sql-input-modal #sql-input { resize: none; }
 
 /* Block code dark theme fix */
 .block-code .block-text { background: var(--bg-secondary); }
@@ -15320,10 +15335,8 @@ function beep() {
 var wrap = null;
 function ensureWrap() { if (!wrap || !wrap.parentNode) { wrap = document.createElement('div'); wrap.id = 'rem-toast-wrap'; document.body.appendChild(wrap); } }
 function showToast(r) {
-  // Если напоминание сработало в фоне и догоняет пользователя — тост не исчезает сам,
-  // ждёт нажатия «OK» / «Открыть заметку» / «Напомнить позже».
-  var sticky = false;
-  try { sticky = !!r._waitShow; if (sticky) delete r._waitShow; } catch (eS9) {}
+  /*FIX(toast2): тост напоминания не исчезает сам — ни сразу, ни по таймеру.
+    Он ждёт действия пользователя: «OK», «Открыть заметку» или «Напомнить позже». */
   ensureWrap();
   var el = document.createElement('div'); el.className = 'rem-toast';
   var nt = noteTitle(r.noteId);
@@ -15343,7 +15356,6 @@ function showToast(r) {
   for (var si = 0; si < sbs.length; si++) sbs[si].onclick = function() { snooze(r, parseInt(this.getAttribute('data-min'), 10) || 5); el.remove(); };
   var ob = el.querySelector('.rt-open');
   if (ob) ob.onclick = function() { openRemNote(r.noteId); el.remove(); };
-  if (!sticky) setTimeout(function() { if (el.parentNode) { el.classList.add('rem-out'); setTimeout(function() { el.remove(); }, 400); } }, 60000);
 }
 function snooze(r, minutes) {
   var t = Date.now() + Math.max(1, minutes) * 60000;
@@ -17899,6 +17911,69 @@ function tblPinchInit() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tblPinchInit);
 else tblPinchInit();
+</script>
+
+<script>
+/*FIX(sqlgrip2): рукоятка масштабирования теперь у обоих окон — «Ввод SQL-запроса» и
+  «Результат SQL-запроса». Тянем нижний правый уголок модалки — мышью и пальцем
+  (pointer events, touch-action:none). Размер каждого окна хранится в localStorage
+  отдельно и восстанавливается при следующем открытии; при повороте экрана/изменении
+  окна размер поджимается в допустимые границы. */
+(function(){
+  var MIN_W = 280, MIN_H = 240;
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+  function initModal(overlayId, lsW, lsH){
+    var overlay = document.getElementById(overlayId);
+    if (!overlay) return;
+    var box = overlay.querySelector('.sql-modal-box');
+    if (!box) return;
+    var grip = document.createElement('div');
+    grip.className = 'sql-resize-grip';
+    grip.title = 'Потяните за уголок, чтобы изменить размер';
+    box.appendChild(grip);
+    var savedW = parseInt(localStorage.getItem(lsW), 10);
+    var savedH = parseInt(localStorage.getItem(lsH), 10);
+    if (savedW > 0 && savedH > 0) {
+      box.style.width = clamp(savedW, MIN_W, window.innerWidth - 12) + 'px';
+      box.style.height = clamp(savedH, MIN_H, window.innerHeight - 28) + 'px';
+    }
+    var dragging = false, sx = 0, sy = 0, sw = 0, sh = 0;
+    grip.addEventListener('pointerdown', function(e){
+      dragging = true; sx = e.clientX; sy = e.clientY;
+      var r = box.getBoundingClientRect(); sw = r.width; sh = r.height;
+      grip.classList.add('dragging');
+      try { grip.setPointerCapture(e.pointerId); } catch(err){}
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', function(e){
+      if (!dragging) return;
+      box.style.width = clamp(sw + (e.clientX - sx), MIN_W, window.innerWidth - 12) + 'px';
+      box.style.height = clamp(sh + (e.clientY - sy), MIN_H, window.innerHeight - 28) + 'px';
+      e.preventDefault();
+    });
+    function endDrag(){
+      if (!dragging) return;
+      dragging = false;
+      grip.classList.remove('dragging');
+      try { localStorage.setItem(lsW, String(Math.round(box.getBoundingClientRect().width))); } catch(err){}
+      try { localStorage.setItem(lsH, String(Math.round(box.getBoundingClientRect().height))); } catch(err){}
+    }
+    grip.addEventListener('pointerup', endDrag);
+    grip.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', function(){
+      if (box.style.width || box.style.height) {
+        box.style.width = clamp(box.getBoundingClientRect().width, MIN_W, window.innerWidth - 12) + 'px';
+        box.style.height = clamp(box.getBoundingClientRect().height, MIN_H, window.innerHeight - 28) + 'px';
+      }
+    });
+  }
+  function init(){
+    initModal('sql-input-modal', 'comp_sql_input_modal_w', 'comp_sql_input_modal_h');
+    initModal('sql-result-modal', 'comp_sql_result_modal_w', 'comp_sql_result_modal_h');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 </script>
 
 </body>
