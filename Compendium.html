@@ -4796,6 +4796,12 @@ function switchView(view) {
   if (view === 'triz') renderTrizView();
   if (view === 'cad') CADshow();
   if (view === 'planner' && window.renderPlanner) window.renderPlanner();
+  /*FIX(aifix48): история чата не появлялась, если AI-вид открыт не кнопкой тулбара —
+    например, через модалку «Разделы» на мобильных (там btn-ai скрыт) или при смене
+    ориентации/устройства, когда MutationObserver перерисовывает текущий вид.
+    render() вызывался только из обработчика клика btn-ai и после запросов.
+    Теперь чат рисуется из switchView при каждом входе в вид — единая точка для всех входов*/
+  if (view === 'ai' && typeof window.aiChatRender === 'function') { try { window.aiChatRender(); } catch (eAiR48) {} }
   /*FIX(sqlmodal1): при уходе со вкладки SQL модальные окна закрываются*/
   if (view !== 'sql') { closeSqlInputModal(); closeSqlResultModal(); }
 }
@@ -15895,6 +15901,8 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     });
     msgs.scrollTop=msgs.scrollHeight;
   }
+  /*FIX(aifix48): рендер чата вынесен в window — switchView дергает его при входе в AI-вид*/
+  window.aiChatRender = function(){ try { render(); } catch(eCR48) {} };
 
   // ===================== Локальный поиск (transformers.js) =====================
   // Модель: Xenova/multilingual-e5-small — лёгкая и быстрая (384-мер).
@@ -16357,7 +16365,13 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   }
   async function ensureLocalIndex(){
     var sig=localSig(notes);
-    /*FIX(aifix24): BM-25 — текстовый индекс без модели (embedTexts не вызывается вовсе)*/
+    /*FIX(aifix24): BM-25 — текстовый индекс без модели (embedTexts не вызывается вовсе)
+    FIX(aifix47): BM-25 индексирует полный текст заметки, без tx.slice(0,600).
+    Раньше хвост заметки выпадал из индекса: теги noteTextLocal добавляет в конец,
+    и в длинной заметке, где заголовок и блоки занимали больше 600 символов,
+    теги и конец текста до BM-25 не долетали. Обрезка нужна только векторному
+    индексу (у эмбеддера ограничение на длину входа), BM-25 она не требуется.
+    Длина документа растёт — это учтено штатной нормализацией BM-25 по avgdl.*/
     if(aiSearchMode==='bm25'){
       if(localIndex && localIndex.textOnly && localIndex.sig===sig) return localIndex;
       localIndex={sig:sig,textOnly:true,items:[]};
@@ -16365,7 +16379,7 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       for(var t0=0;t0<ns.length;t0++){
         var n0=ns[t0]; if(!n0||!n0.id) continue;
         var tx=noteTextLocal(n0); if(!tx||!tx.trim()) continue;
-        localIndex.items.push({noteId:n0.id,title:n0.title||'Без названия',text:tx.slice(0,600)});
+        localIndex.items.push({noteId:n0.id,title:n0.title||'Без названия',text:tx});
       }
       return localIndex;
     }
@@ -16658,13 +16672,32 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
   /*FIX(aifix24): в режиме BM-25 модель-эмбеддер не нужна — обходим все её загрузки*/
   function aiSearchNeedsModel(){ return aiSearchMode!=='bm25'; }
   var bmCache={sig:null,docs:null,df:null,N:0,avgdl:0};
+  /*FIX(aifix46): частичные совпадения слов в BM-25. Раньше сравнение было строго пословным:
+    «трансформеры» в заметке находился только запрос «трансформеры», а «трансформер» — уже нет.
+    Теперь три уровня совпадения:
+      1) точный токен — полный вклад (как раньше);
+      2) совпадение основы слова: лёгкий стеммер срезает русские и английские окончания,
+         «трансформеры» и «трансформер» дают одну основу «трансформер» — вклад 0.85;
+      3) префиксное совпадение: основа запроса — начало слова в тексте (от 4 букв) либо слово
+         в тексте — начало длинного запроса — вклад 0.3–0.8, тем выше, чем больше общая часть.
+    Частичные совпадения умножаются на IDF найденного слова, точное всегда сильнее частичного —
+    порядок выдачи сохраняется. Перебор словаря выполняется только когда точного совпадения
+    нет, поэтому обычные запросы не замедляются. */
+  function bmStem(w){
+    var s=w;
+    if(s.length>4){
+      if(/[а-яё]/.test(s)) s=s.replace(/(иями|ями|ами|ого|его|ому|ему|ыми|ими|ая|яя|ое|ее|ые|ие|ой|ей|ый|ий|ом|ем|ах|ях|ам|ям|ов|ев|ы|и|а|я|о|е|у|ю|ь|й)$/,'');
+      else s=s.replace(/(ing|ed|es|s)$/,'');
+    }
+    return s.length>=4?s:w;
+  }
   /*FIX(aifix25): CJK-токенизация для BM-25. В китайском/японском нет пробелов,
     поэтому иероглифы и кана идут униграммами + биграммами (схема CJK Bigram, как в Lucene):
     запрос из двух иероглифов найдётся и внутри длинной фразы: биграмма из него присутствует и в запросе, и в документе.
     Корейские слоги (ховгыль) добавлены в словесный класс — в корейском пробелы есть.
     Латиница/кириллица/цифры работают как раньше. */
   function bmTokenize(t){
-    var s=String(t||'').toLowerCase(), out=[], m;
+    var s=String(t||'').toLowerCase().replace(/ё/g,'е'), out=[], m;
     var wr=/[0-9a-z\u0400-\u04ff\u0500-\u052f\uac00-\ud7af]+/g;
     while((m=wr.exec(s))!==null){ if(m[0].length>2||/\d/.test(m[0])) out.push(m[0]); }
     var cj=/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
@@ -16689,7 +16722,9 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
       avg+=ws.length;
       for(var k in tf) df[k]=(df[k]||0)+1;
     }
-    bmCache={sig:sig,docs:docs,df:df,N:N,avgdl:N?avg/N:0};
+    var vocab=[], stems={};
+    for(var k2 in df){ vocab.push(k2); stems[k2]=bmStem(k2); }
+    bmCache={sig:sig,docs:docs,df:df,N:N,avgdl:N?avg/N:0,vocab:vocab,stems:stems};
     return bmCache;
   }
   function bmScoreAll(q,idx,bi){
@@ -16699,15 +16734,34 @@ try { document.addEventListener('visibilitychange', function() { if (!document.h
     var seen={},ut=[];
     for(var w=0;w<ws.length;w++) if(!seen[ws[w]]){ seen[ws[w]]=1; ut.push(ws[w]); }
     var k1=1.2,b=0.75;
+    /*FIX(aifix46): для каждого термина запроса — список совпадений [термин, вес].
+      Есть точное совпадение — берём только его (вес 1). Нет — ищем в словаре индекса
+      совпадение основы (0.85) и префиксы (0.3–0.8): неполный запрос «трансформ» находит
+      и «трансформеры», и «трансформации». Вес умножает IDF найденного слова, поэтому
+      редкие частичные совпадения не вытесняют частые точные. */
+    var docs=bi.docs;
     for(var u=0;u<ut.length;u++){
-      var t=ut[u], dft=bi.df[t]||0;
-      if(!dft) continue;
-      var idf=Math.log(1+(bi.N-dft+0.5)/(dft+0.5));
-      var docs=bi.docs;
-      for(var i=0;i<n;i++){
-        var f=docs[i].tf[t];
-        if(!f) continue;
-        res[i]+=idf*(f*(k1+1))/(f+k1*(1-b+b*(docs[i].dl||1)/(bi.avgdl||1)));
+      var t=ut[u], st=bmStem(t), hits=[];
+      if(bi.df[t]) hits.push([t,1]);
+      else{
+        var vocab=bi.vocab||[], stems=bi.stems||{};
+        for(var v=0;v<vocab.length;v++){
+          var key=vocab[v], wt=0;
+          if(st&&stems[key]===st) wt=0.85;
+          else if(st.length>=4&&key.length>st.length&&key.indexOf(st)===0) wt=0.3+0.4*st.length/key.length;
+          else if(key.length>=5&&t.length>key.length&&t.indexOf(key)===0) wt=0.3+0.3*key.length/t.length;
+          if(wt) hits.push([key,wt]);
+        }
+      }
+      for(var h=0;h<hits.length;h++){
+        var dft=bi.df[hits[h][0]]||0;
+        if(!dft) continue;
+        var idf=Math.log(1+(bi.N-dft+0.5)/(dft+0.5))*hits[h][1];
+        for(var i=0;i<n;i++){
+          var f=docs[i].tf[hits[h][0]];
+          if(!f) continue;
+          res[i]+=idf*(f*(k1+1))/(f+k1*(1-b+b*(docs[i].dl||1)/(bi.avgdl||1)));
+        }
       }
     }
     return res;
