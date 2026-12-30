@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Compendium build: planner53k7-offlinepkg11-aifix39 -->
+<!-- Compendium build: planner53k7-offlinepkg11-aifix50 (hdrfit2: запас шапки 84px, fx-кнопка во всех столбцах; контроль ширины заголовка по фактическому DOM) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -3898,7 +3898,8 @@ function renderTableNoteEditor() {
   var hrow = document.createElement('tr');
   hrow.appendChild(document.createElement('th'));
   var fitW;
-  var fitKey = n.id + ':' + n.columns.length + ':' + n.rows.length;
+  /*FIX(hdrfit1): имена столбцов в ключе кэша — после переименования ширина пересчитывается под новую шапку*/
+  var fitKey = n.id + ':' + n.columns.length + ':' + n.rows.length + ':' + n.columns.join('\u0001');
   if (n._fitCache && n._fitCache.key === fitKey) fitW = n._fitCache.fitW;
   else {
     fitW = [];
@@ -3907,7 +3908,7 @@ function renderTableNoteEditor() {
       for (var fc = 0; fc < n.columns.length; fc++) {
         var vals = [];
         for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][fc]);
-        fitW.push(tblFitCol(mctx, vals, n.columns[fc], 70, 800));
+        fitW.push(tblFitCol(mctx, vals, n.columns[fc], 70, 800, 84));
       }
     })();
     Object.defineProperty(n, '_fitCache', { value: { key: fitKey, fitW: fitW }, enumerable: false, writable: true, configurable: true });
@@ -3928,7 +3929,7 @@ function renderTableNoteEditor() {
     fcell.className = 'col-filter-cell';
     var input = document.createElement('input');
     input.type = 'text'; input.className = 'col-header-input'; input.value = col;
-    input.addEventListener('blur', function() { n.columns[ci] = this.value; n.updated=Date.now(); dbPut(n); });
+    input.addEventListener('blur', function() { n.columns[ci] = this.value; n.updated=Date.now(); dbPut(n); tblRefitTableCols(n, table); tblHeaderFitDomPass(table, tblHeaderFitOpts(n, table)); });
     fcell.appendChild(input);
     var fbtn = document.createElement('button');
     fbtn.type = 'button';
@@ -4079,6 +4080,7 @@ function renderTableNoteEditor() {
       }
     }
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
+    tblHeaderFitDomPass(table, tblHeaderFitOpts(n, table));
     /*FIX(aifix32): до первого расчёта окна tbody пуст, поэтому clientHeight обёртки равен высоте
       одной шапки (~50px). Окно считалось на ~10 строк: нижние строки появлялись только после
       первого скролла, а при активном фильтре скроллить было нечем и добавленные строки не
@@ -4149,6 +4151,7 @@ function renderTableNoteEditor() {
     tbody.appendChild(frag);
     tblApplyColW(table, colW);
     table.appendChild(tbody); tableWrapper.appendChild(table); container.appendChild(tableWrapper);
+    tblHeaderFitDomPass(table, tblHeaderFitOpts(n, table));
     if (prevScrollTop !== null && tableWrapper.scrollHeight > prevScrollTop) tableWrapper.scrollTop = prevScrollTop;
   }
 
@@ -4237,7 +4240,9 @@ function tblWrapColWidth(n, ci) {
     if (!v) continue;
     v.split(/[\s\n]+/).forEach(function(wd) { if (wd) longest = Math.max(longest, tblMeasureW(mctx, wd, 14)); });
   }
-  return Math.max(70, Math.min(360, longest + 18));
+  /*FIX(hdrfit2): fx-кнопка есть в каждой шапке — единый запас 84*/
+  var hdrPad = 84;
+  return Math.max(70, Math.min(360, longest + hdrPad));
 }
 function tblGetBlockColW(block, numCols) {
   var w = Array.isArray(block.colW) ? block.colW.slice() : [];
@@ -4278,7 +4283,7 @@ function tblRefitTableCols(n, tableEl) {
     } else {
       var vals = [];
       for (var fr = 0; fr < n.rows.length && fr < 300; fr++) vals.push(n.rows[fr][ci]);
-      fw = tblFitCol(mctx, vals, n.columns[ci], 70, 800);
+      fw = tblFitCol(mctx, vals, n.columns[ci], 70, 800, 84);
     }
     if (tableEl._colFit) tableEl._colFit[ci] = fw;
     if (n._fitCache && n._fitCache.fitW) n._fitCache.fitW[ci] = fw;
@@ -4310,7 +4315,74 @@ function tblMeasureW(ctx, text, fontSize, weight) {
   ctx.font = (weight || '400') + ' ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   return Math.ceil(ctx.measureText(String(text == null ? '' : text)).width);
 }
-function tblFitCol(ctx, values, headerName, min, max) {
+/*FIX(hdrfit2): контроль по фактическому DOM — canvas-замер может расходиться с реальной отрисовкой
+  (системный шрифт телефона, дробные ширины), поэтому после отрисовки таблицы измеряем настоящую
+  ширину шапки и ТОЛЬКО ДОБАВЛЯЕМ ширину столбца, если заголовок не влез. Никогда не сужаем.
+  Ширина с переносом: у input берём scrollWidth-clientWidth (реальный дефицит),
+  у обычного th (SQL-результат): замеряем спаном с тем же шрифтом + паддинги и границы ячейки.*/
+function tblHeaderFitDomPass(table, opts) {
+  opts = opts || {};
+  if (!table || !table.tHead || !table._colEls) return;
+  requestAnimationFrame(function() {
+    try {
+      var hrow = table.tHead.rows[0];
+      if (!hrow) return;
+      var grow = null;
+      for (var i = 1; i < hrow.cells.length && i < table._colEls.length; i++) {
+        var cell = hrow.cells[i], colEl = table._colEls[i];
+        if (!cell || !colEl) continue;
+        var need = 0;
+        var inp = cell.querySelector('.col-header-input');
+        if (inp) {
+          var d = inp.scrollWidth - inp.clientWidth;
+          if (d > 0) need = d + 6;
+        } else if (cell.textContent) {
+          var cs = window.getComputedStyle(cell);
+          var sp = document.createElement('span');
+          sp.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;display:inline-block;';
+          sp.style.fontFamily = cs.fontFamily; sp.style.fontSize = cs.fontSize;
+          sp.style.fontWeight = cs.fontWeight; sp.style.letterSpacing = cs.letterSpacing;
+          sp.textContent = cell.textContent;
+          document.body.appendChild(sp);
+          var req = Math.ceil(sp.getBoundingClientRect().width)
+            + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+            + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0) + 4;
+          document.body.removeChild(sp);
+          var curW = parseFloat(colEl.style.width) || 0;
+          if (req > curW) need = req - curW;
+        }
+        if (need > 0) {
+          var wCur = parseFloat(colEl.style.width) || 0;
+          var wNew = Math.min(opts.max || 1200, wCur + need);
+          if (wNew > wCur) { colEl.style.width = wNew + 'px'; if (!grow) grow = {}; grow[i] = wNew; }
+        }
+      }
+      if (grow && opts.onGrow) opts.onGrow(grow);
+    } catch (eHF) {}
+  });
+}
+/*FIX(hdrfit2): применение результатов DOM-контроля — ручные ширины растим и сохраняем,
+  автоширины только наращиваем в памяти рендера (после следующей отрисовки контроль повторится)*/
+function tblHeaderFitOpts(n, table) {
+  return { max: 1200, onGrow: function(g) {
+    var cw = tblGetColWidths(n), dirty = false;
+    for (var gk in g) {
+      var gc = parseInt(gk, 10) - 1;
+      if (!(gc >= 0)) continue;
+      if (cw[gc]) { cw[gc] = g[gk]; dirty = true; }
+      else {
+        if (table._colFit) table._colFit[gc] = Math.max(table._colFit[gc] || 0, g[gk]);
+        if (n._fitCache && n._fitCache.fitW) n._fitCache.fitW[gc] = Math.max(n._fitCache.fitW[gc] || 0, g[gk]);
+      }
+    }
+    if (dirty) { n.colWidths = cw; dbPut(n); }
+  } };
+}
+/*FIX(hdrfit2): запас под шапку — 84px. Кнопка fx (формула) рендерится в шапке КАЖДОГО столбца,
+  а не только формульного, поэтому прежний расчёт 58/78 её не учитывал у обычных столбцов:
+  th 12 + input 12 + отступ ячейки 10 + gap 2 + fx 18+4 + кнопка фильтра 17 = 75 + границы 2.
+  Финальную гарантию даёт tblHeaderFitDomPass — замер по фактическому DOM после отрисовки.*/
+function tblFitCol(ctx, values, headerName, min, max, headerPad) {
   var w = 0;
   for (var i = 0; i < values.length && i < 300; i++) {
     var v = values[i];
@@ -4318,7 +4390,7 @@ function tblFitCol(ctx, values, headerName, min, max) {
     var tw = tblMeasureW(ctx, v, 14);
     if (tw > w) w = tw;
   }
-  var hw = headerName ? tblMeasureW(ctx, headerName, 12, '500') + 40 : 0;
+  var hw = headerName ? tblMeasureW(ctx, headerName, 12, '500') + (headerPad || 84) : 0;
   return Math.max(min || 70, Math.min(max || 800, Math.max(w, hw) + 18));
 }
 function tblRowToTsv(cells) { return (cells || []).join('\t'); }
@@ -7644,7 +7716,8 @@ function renderSqlResult(columns, rows) {
       tbody.appendChild(frag);
       tbody.setAttribute('data-vs-win', first + ':' + last);
     }
-    table.appendChild(tbody); wrapper.appendChild(table);  /*FIX(pinch1): вернуть сохранённый масштаб результата*/
+    table.appendChild(tbody); wrapper.appendChild(table);
+    tblHeaderFitDomPass(table);  /*FIX(hdrfit2): контроль заголовков SQL-результата по DOM*/  /*FIX(pinch1): вернуть сохранённый масштаб результата*/
   try { var _sqlZ = parseFloat(localStorage.getItem('sg_sql_zoom')); if (_sqlZ > 0 && _sqlZ !== 1) table.style.zoom = _sqlZ; } catch (eZ) {}
  resultArea.appendChild(wrapper);
     /*FIX(aifix32): то же для результатов SQL — распорка полной высоты до первого расчёта окна. */
@@ -7673,7 +7746,8 @@ function renderSqlResult(columns, rows) {
       frag.appendChild(trr);
     });
     tbody.appendChild(frag);
-    table.appendChild(tbody); wrapper.appendChild(table);  /*FIX(pinch1): вернуть сохранённый масштаб результата*/
+    table.appendChild(tbody); wrapper.appendChild(table);
+    tblHeaderFitDomPass(table);  /*FIX(hdrfit2): контроль заголовков SQL-результата по DOM*/  /*FIX(pinch1): вернуть сохранённый масштаб результата*/
   try { var _sqlZ = parseFloat(localStorage.getItem('sg_sql_zoom')); if (_sqlZ > 0 && _sqlZ !== 1) table.style.zoom = _sqlZ; } catch (eZ) {}
  resultArea.appendChild(wrapper);
   }
